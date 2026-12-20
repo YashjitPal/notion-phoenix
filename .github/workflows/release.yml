@@ -1,0 +1,72 @@
+name: Notion Phoenix desktop builds
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            name: Windows-x64
+          - os: ubuntu-24.04
+            name: Linux-x64
+          - os: macos-15
+            name: macOS-arm64
+          - os: macos-15-intel
+            name: macOS-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libssl-dev libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers libvulkan1 xvfb xauth xdotool dbus-x11 fonts-dejavu-core
+      - name: Set up Rust
+        run: rustup update stable --no-self-update
+      - name: Test
+        run: cargo +stable test --release --locked
+      - name: Build
+        run: cargo +stable build --locked --release
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/package-windows.ps1
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: bash tools/package-linux.sh
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: bash tools/package-mac.sh ${{ matrix.name }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Notion-Phoenix-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft release with checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          sha256sum Notion-Phoenix-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --generate-notes Notion-Phoenix-* SHA256SUMS

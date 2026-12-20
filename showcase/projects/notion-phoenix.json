@@ -1,0 +1,9 @@
+{
+  "name": "Notion Phoenix",
+  "description": "An offline-first block editor for notes, code, equations and tables, with optional Notion sync.",
+  "category": "Apps",
+  "tags": ["Productivity", "Text Editors", "Writing"],
+  "repo_url": "https://github.com/YashjitPal/notion-phoenix",
+  "icon": "https://raw.githubusercontent.com/YashjitPal/notion-phoenix/main/assets/phoenix.png",
+  "screenshot": "https://raw.githubusercontent.com/YashjitPal/notion-phoenix/main/assets/showcase.png"
+}

@@ -1,0 +1,13 @@
+/target
+/*.log
+/dist
+__pycache__/
+*.notion.sqlite3*
+.env
+
+.env.*
+/workspace.json
+/workspace.json.*
+/package/
+*.pfx
+*.key

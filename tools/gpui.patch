@@ -1,0 +1,410 @@
+--- a/src/elements/text.rs
++++ b/src/elements/text.rs
+@@ -384,6 +384,21 @@
+         }
+     }
+ 
++    /// Reserve space for inline objects at UTF-8 byte offsets. The caller
++    /// draws each object at its measured text position in the foreground.
++    pub fn with_inline_widths(mut self, mut widths: Vec<(usize, Pixels)>) -> Self {
++        widths.retain(|&(i, width)| {
++            width > crate::px(0.)
++                && self
++                    .text
++                    .get(i..)
++                    .is_some_and(|t| t.starts_with('\u{fffc}'))
++        });
++        widths.sort_unstable_by_key(|p| p.0);
++        self.layout.1 = widths.into();
++        self
++    }
++
+     /// Get the layout for this element. This can be used to map indices to pixels and vice versa.
+     pub fn layout(&self) -> &TextLayout {
+         &self.layout
+@@ -579,7 +594,7 @@
+ 
+ /// The Layout for TextElement. This can be used to map indices to pixels and vice versa.
+ #[derive(Default, Clone)]
+-pub struct TextLayout(Rc<RefCell<Option<TextLayoutInner>>>);
++pub struct TextLayout(Rc<RefCell<Option<TextLayoutInner>>>, Rc<[(usize, Pixels)]>);
+ 
+ #[derive(Clone, Copy)]
+ enum TextPaintPass {
+@@ -615,7 +630,8 @@
+     /// Takes over the lines `previous` measured, so a text element that hasn't changed
+     /// since the last frame can paint without being measured again.
+     fn reuse_measurement(&mut self, previous: &mut TextMeasure) -> bool {
+-        if self.text != previous.text
++        if self.element_state.1 != previous.element_state.1
++            || self.text != previous.text
+             || self.font_size != previous.font_size
+             || self.line_height != previous.line_height
+             || self.scale_factor != previous.scale_factor
+@@ -752,7 +768,7 @@
+         let len = text.len();
+ 
+         // Text that fails to shape is measured as empty.
+-        let (lines, len) = window
++        let (mut lines, len) = window
+             .text_system()
+             .shape_text(
+                 text,
+@@ -765,6 +781,23 @@
+             .map(|lines| (lines, len))
+             .unwrap_or_default();
+ 
++        if !element_state.1.is_empty() {
++            let mut start = 0;
++            for line in &mut lines {
++                if line.text.contains('\u{fffc}') {
++                    line.layout = line
++                        .layout
++                        .with_inline_widths(
++                            &line.text,
++                            start,
++                            &element_state.1,
++                            text_style.line_clamp,
++                        )
++                        .into();
++                }
++                start += line.len() + 1;
++            }
++        }
+         let mut size: Size<Pixels> = Size::default();
+         for line in &lines {
+             let line_size = line.size(line_height);
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -2370,7 +2370,11 @@
+ 
+     pub fn bounds_for_range(&mut self, range_utf16: Range<usize>) -> Option<Bounds<Pixels>> {
+         self.cx
+-            .update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx))
++            .update(|window, cx| {
++                self.handler
++                    .bounds_for_range(range_utf16, window, cx)
++                    .map(|b| b.map(|v| v * window.content_zoom()))
++            })
+             .ok()
+             .flatten()
+     }
+@@ -2380,6 +2384,9 @@
+             .update(|window, cx| {
+                 self.handler
+                     .selection_bounds_for_range(range_utf16, window, cx)
++                    .into_iter()
++                    .map(|b| b.map(|v| v * window.content_zoom()))
++                    .collect()
+             })
+             .unwrap_or_default()
+     }
+@@ -2440,6 +2447,7 @@
+         Self::compute_ime_candidate_bounds(marked_range, &selection, |range| {
+             self.handler.bounds_for_range(range, window, cx)
+         })
++        .map(|b| b.map(|v| v * window.content_zoom()))
+     }
+ 
+     pub fn ime_candidate_bounds(&mut self) -> Option<Bounds<Pixels>> {
+@@ -2453,7 +2461,10 @@
+     #[allow(unused)]
+     pub fn character_index_for_point(&mut self, point: Point<Pixels>) -> Option<usize> {
+         self.cx
+-            .update(|window, cx| self.handler.character_index_for_point(point, window, cx))
++            .update(|window, cx| {
++                self.handler
++                    .character_index_for_point(point * window.content_zoom().recip(), window, cx)
++            })
+             .ok()
+             .flatten()
+     }
+--- a/src/text_system/line_layout.rs
++++ b/src/text_system/line_layout.rs
+@@ -494,6 +494,48 @@
+ }
+ 
+ impl WrappedLineLayout {
++    // Object advances are specific to one element. Never mutate the shared
++    // shaping cache or carry its old line breaks into the resized layout.
++    pub(crate) fn with_inline_widths(
++        &self,
++        text: &str,
++        start: usize,
++        widths: &[(usize, Pixels)],
++        max_lines: Option<usize>,
++    ) -> Self {
++        let original = &self.unwrapped_layout;
++        let mut layout = LineLayout {
++            font_size: original.font_size,
++            width: original.width,
++            ascent: original.ascent,
++            descent: original.descent,
++            runs: original.runs.clone(),
++            len: original.len,
++        };
++        let mut shift = px(0.);
++        let mut pending = None;
++        for run in &mut layout.runs {
++            for glyph in &mut run.glyphs.glyphs {
++                if let Some(end) = pending.take() {
++                    shift = end - glyph.position.x;
++                }
++                glyph.position.x += shift;
++                if let Ok(i) = widths.binary_search_by_key(&(start + glyph.index), |e| e.0) {
++                    pending = Some(glyph.position.x + widths[i].1);
++                }
++            }
++        }
++        layout.width = pending.unwrap_or(original.width + shift);
++        let wrap_boundaries = self.wrap_width.map_or_else(SmallVec::new, |width| {
++            layout.compute_wrap_boundaries(text, width, max_lines, &mut WrapScratch::default())
++        });
++        Self {
++            unwrapped_layout: Arc::new(layout),
++            wrap_boundaries,
++            wrap_width: self.wrap_width,
++        }
++    }
++
+     /// The length of the underlying text, in utf8 bytes.
+     pub fn len(&self) -> usize {
+         self.unwrapped_layout.len
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -71,6 +71,7 @@
+ use uuid::Uuid;
+ 
+ pub(crate) mod a11y;
++mod content_zoom;
+ mod native_view;
+ mod prompts;
+ 
+@@ -1566,6 +1567,7 @@
+     modifiers: Modifiers,
+     capslock: Capslock,
+     scale_factor: f32,
++    content_zoom: f32,
+     pub(crate) bounds_observers: SingleSubscriberSet<AnyObserver>,
+     appearance: WindowAppearance,
+     pub(crate) appearance_observers: SingleSubscriberSet<AnyObserver>,
+@@ -2583,7 +2585,7 @@
+             let mut cx = cx.to_async();
+             Box::new(move |event| {
+                 handle
+-                    .update(&mut cx, |_, window, cx| window.dispatch_event(event, cx))
++                    .update(&mut cx, |_, window, cx| window.dispatch_platform_input(event, cx))
+                     .with_context(|| {
+                         format!("dispatching input for window {:?}", handle.window_id())
+                     })
+@@ -2620,7 +2622,7 @@
+                 // updated, in which case the event stays with GPUI.
+                 handle
+                     .update(&mut cx, |_, window, _| {
+-                        window.hit_test_native_view(position)
++                        window.hit_test_native_view(position * window.content_zoom.recip())
+                     })
+                     .ok()
+                     .flatten()
+@@ -2740,6 +2742,7 @@
+             text_rendering_mode: cx.text_rendering_mode.clone(),
+             rem_size: px(16.),
+             rem_size_override_stack: SmallVec::new(),
++            content_zoom: 1.0,
+             viewport_size: content_size,
+             layout_engine: Some(TaffyLayoutEngine::new()),
+             root: None,
+@@ -3453,16 +3456,9 @@
+     /// the platform window, then notifies observers. Normally called automatically
+     /// by the platform's resize callback, but exposed publicly for test infrastructure.
+     pub fn bounds_changed(&mut self, cx: &mut App) {
+-        let scale_factor = self.platform_window.scale_factor();
+-        if self.scale_factor != scale_factor {
+-            self.scale_factor = scale_factor;
+-            if let Some(layout_engine) = self.layout_engine.as_mut() {
+-                layout_engine.clear_layout_cache();
+-            }
+-        }
+-        self.viewport_size = self.platform_window.content_size();
++        self.sync_content_scale();
+         cx.sync_window_update_display(self);
+-        self.mouse_position = self.platform_window.mouse_position();
++        self.mouse_position = self.platform_window.mouse_position() * self.content_zoom.recip();
+ 
+         self.refresh();
+ 
+@@ -3625,7 +3621,9 @@
+     /// During drawing this is a consistent frame snapshot. Outside drawing it
+     /// reflects the latest platform sample, not a synchronous geometry query.
+     pub fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
+-        self.platform_window.visual_viewport_bounds()
++        self.platform_window
++            .visual_viewport_bounds()
++            .map(|v| v * self.content_zoom.recip())
+     }
+ 
+     /// Returns a conservative rectangle avoiding platform-known obscured content.
+@@ -12431,3 +12429,7 @@
+         .expect("closed inspector has no bookkeeping and no style overrides");
+     }
+ }
++
++// Nori extension for local popup compositing.
++mod paint_group;
++pub use paint_group::PaintGroup;
+diff --git a/src/elements/div.rs b/src/elements/div.rs
+index 7d67693..d2cf230 100644
+--- a/src/elements/div.rs
++++ b/src/elements/div.rs
+@@ -1597,6 +1597,13 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+         self
+     }
+
++    /// Index a descendant in the logical order of a multi-column scroll view.
++    /// Direct children before the first indexed item keep their own indices.
++    fn scroll_item(mut self, handle: &ScrollHandle, index: usize) -> Self {
++        self.interactivity().scroll_item = Some((handle.clone(), index));
++        self
++    }
++
+     /// Track the scroll state of this element with the given handle.
+     fn anchor_scroll(mut self, scroll_anchor: Option<ScrollAnchor>) -> Self {
+         self.interactivity().scroll_anchor = scroll_anchor;
+@@ -2033,6 +2040,9 @@ impl Element for Div {
+         window: &mut Window,
+         cx: &mut App,
+     ) -> (LayoutId, Self::RequestLayoutState) {
++        if let Some(handle) = &self.interactivity.tracked_scroll_handle {
++            handle.0.borrow_mut().indexed_items.clear();
++        }
+         let mut child_layout_ids = SmallVec::new();
+         let image_cache = self
+             .image_cache
+@@ -2058,6 +2068,13 @@ impl Element for Div {
+             )
+         });
+
++        if let Some((handle, index)) = &self.interactivity.scroll_item {
++            handle
++                .0
++                .borrow_mut()
++                .indexed_items
++                .push((*index, layout_id));
++        }
+         (layout_id, DivFrameState { child_layout_ids })
+     }
+
+@@ -2099,6 +2116,17 @@ impl Element for Div {
+                 child_max = child_max.max(&child_bounds.bottom_right());
+                 state.child_bounds.push(child_bounds);
+             }
++            // Keep the physical content extent, but resolve navigation, selection and
++            // scroll-to-item against the actual descendant boxes before scrolling.
++            if !state.indexed_items.is_empty() {
++                let state = &mut *state;
++                for &(index, layout) in &state.indexed_items {
++                    if index >= state.child_bounds.len() {
++                        state.child_bounds.resize(index + 1, Bounds::default());
++                    }
++                    state.child_bounds[index] = window.layout_bounds(layout);
++                }
++            }
+             (child_max - child_min).into()
+         } else {
+             for child_layout_id in &request_layout.child_layout_ids {
+@@ -2233,6 +2261,7 @@ pub struct Interactivity {
+     pub(crate) focusable: bool,
+     pub(crate) tracked_focus_handle: Option<FocusHandle>,
+     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
++    pub(crate) scroll_item: Option<(ScrollHandle, usize)>,
+     pub(crate) scroll_anchor: Option<ScrollAnchor>,
+     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
+     pub(crate) ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
+@@ -4352,6 +4381,7 @@ struct ScrollHandleState {
+     bounds: Bounds<Pixels>,
+     max_offset: Point<Pixels>,
+     child_bounds: Vec<Bounds<Pixels>>,
++    indexed_items: Vec<(usize, LayoutId)>,
+     scroll_to_bottom: bool,
+     overflow: Point<Overflow>,
+     active_item: Option<ScrollActiveItem>,
+@@ -4402,6 +4432,13 @@ impl ScrollHandle {
+     pub fn top_item(&self) -> usize {
+         let state = self.0.borrow();
+         let top = state.bounds.top() - state.offset.borrow().y;
++        if !state.indexed_items.is_empty() {
++            return state
++                .child_bounds
++                .iter()
++                .position(|b| b.bottom() >= top)
++                .unwrap_or(state.child_bounds.len().saturating_sub(1));
++        }
+
+         match state.child_bounds.binary_search_by(|bounds| {
+             if top < bounds.top() {
+@@ -4421,6 +4458,13 @@ impl ScrollHandle {
+     pub fn bottom_item(&self) -> usize {
+         let state = self.0.borrow();
+         let bottom = state.bounds.bottom() - state.offset.borrow().y;
++        if !state.indexed_items.is_empty() {
++            return state
++                .child_bounds
++                .iter()
++                .rposition(|b| b.top() <= bottom)
++                .unwrap_or(0);
++        }
+
+         match state.child_bounds.binary_search_by(|bounds| {
+             if bottom < bounds.top() {
+diff --git a/src/elements/img.rs b/src/elements/img.rs
+index 161bbf3..230c0fe 100644
+--- a/src/elements/img.rs
++++ b/src/elements/img.rs
+@@ -140,6 +140,7 @@ where
+ pub struct ImageStyle {
+     grayscale: bool,
+     object_fit: ObjectFit,
++    object_position_y: f32,
+     loading: Option<Box<dyn Fn() -> AnyElement>>,
+     fallback: Option<Box<dyn Fn() -> AnyElement>>,
+ }
+@@ -149,6 +150,7 @@ impl Default for ImageStyle {
+         Self {
+             grayscale: false,
+             object_fit: ObjectFit::Contain,
++            object_position_y: 0.5,
+             loading: None,
+             fallback: None,
+         }
+@@ -166,6 +168,12 @@ pub trait StyledImage: Sized {
+         self
+     }
+
++    /// Align vertical overflow from the top (0) to the bottom (1).
++    fn object_position_y(mut self, position: f32) -> Self {
++        self.image_style().object_position_y = position.clamp(0., 1.);
++        self
++    }
++
+     /// Set the object fit for the image.
+     fn object_fit(mut self, object_fit: ObjectFit) -> Self {
+         self.image_style().object_fit = object_fit;
+@@ -498,10 +506,17 @@ impl Element for Img {
+                     if data.frame_count() == 0 {
+                         return;
+                     }
+-                    let new_bounds = self
++                    let mut new_bounds = self
+                         .style
+                         .object_fit
+                         .get_bounds(bounds, data.size(layout_state.frame_index));
++                    if self.style.object_position_y != 0.5
++                        && new_bounds.size.height > bounds.size.height
++                    {
++                        new_bounds.origin.y = bounds.origin.y
++                            + (bounds.size.height - new_bounds.size.height)
++                                * self.style.object_position_y;
++                    }
+                     let corner_radii = style.corner_radii.to_pixels(window.rem_size());
+                     window
+                         .paint_image(

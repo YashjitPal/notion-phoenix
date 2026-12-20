@@ -296,91 +296,11 @@ To compare the vendored upstream sources with the original package, run `python 
 
 ## Checking the UI sources
 
-The optional Python tool reads Notion 7.46.1's installed program archive and pinned public web assets. It records SHA-256 hashes in tools/ui-lock.json and generates src/reference.rs, src/tab_icons.json and src/emoji.json. It also verifies src/twemoji.webp and builds src/twemoji.svgpack from the pinned Twemoji 14.0.2 archive. The icon catalog comes from a public JSON file whose URL has no version number. A changed catalog will fail verification against the recorded hash. The Rust build uses these local files. No Notion installation or account is required to run Notion Phoenix.
+The native interface lives in [src/ui](src/ui) and [src/ui.rs](src/ui.rs). The public source uses [Lucide](https://lucide.dev) icons, version 1.94.0. The SVGs are bundled with adjusted stroke weights and colors. Older Notion icon names are mapped to similar Lucide glyphs where available. See LICENSE-LUCIDE. The public source and the previously packaged v0.1.7 binaries differ in their icon artwork.
 
-```powershell
-python tools/extract_ui.py --check
-python tools/extract_ui.py --check --offline
-python tools/extract_ui.py --check --cache target/reproduction
-cargo fmt --check
-cargo clippy --locked --all-targets --no-deps -- -D warnings
-cargo test --locked
-cargo test --locked desktop_test::editor_window -- --ignored --test-threads=1
-cargo build --locked
-python tools/smoke_windows.py
-```
+Emoji artwork comes from Twemoji 14.0.2, copyright Twitter, Inc. and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Phoenix packs the SVGs and uses a raster atlas as a fallback. See LICENSE-TWEMOJI.
 
-To reproduce the screenshot, set `$env:NORI_TEST_SECTION = "showcase"` and run the ignored editor window test above. It renders a sample notebook to `target/phoenix-showcase.png`.
-
-To test a single area of the GPUI desktop window, set the test section in PowerShell. Valid values are `backlinks`, `hover`, `mentions`, `dates`, `inline`, `advanced`, `media`, `find`, `formatting`, `links`, `share`, `toasts`, `settings`, `footer`, `application`, `zoom`, `help`, `calendar`, `inbox`, `slash`, `trash`, `search`, `discussions`, `actions`, `surface`, `outliner`, `sidebar`, `navigation`, `gutter`, `callout`, `callout_layout`, `quote`, `tasks`, `tab_strip`, `block_actions`, `menus`, `editor`, `table` and `all`. The default runs every section. The test build routes clipboard operations to memory. Set NORI_TEST_PREVIEW=1 with callout_layout, quote, tasks, hover or tab_strip to save the isolated test window as a PNG under target.
-
-```powershell
-$env:NORI_TEST_SECTION = "menus"
-cargo test --locked desktop_test::editor_window -- --ignored --nocapture --test-threads=1
-Remove-Item Env:NORI_TEST_SECTION
-```
-
-The first check downloads missing files under target/reference. The offline check uses that cache. The third repeats the extraction with a separate cache. Use --archive to specify a different app.asar location. Review source changes and event handlers before regenerating with python tools/extract_ui.py. Both desktop tests use temporary workspaces. The Rust test dispatches keyboard and pointer events through a GPUI window. The Python smoke test sends input to its own Windows process and assumes a 1920-pixel wide primary display at 125% scaling.
-
-| Source | Native implementation |
-| --- | --- |
-| Desktop tabs renderer and main process | Desktop colors, navigation and beta controls, caption widths from 50% to 160%, zoom limits, step, reset and wheel direction, tab sizing, inactive title gradient, close fade, drag marker, vertical wheel threshold, menu labels, keyboard shortcuts, groups and pins |
-| Tab history popup and Electron router store | Right and middle click, background opening, ordering, limit, menu positioning, maximum height, icon size and keyboard focus |
-| Settings | Default route, dialog dimensions, navigation and content spacing, search aliases, field order, preference labels, workspace name limit and confirmation text |
-| Appearance | Light and dark desktop palettes, syntax tokens, formatting swatches, search tint, modal underlay, popup and Inbox shadows |
-| Workspace footer | Workspace initials, menu geometry, grid icon, action order, menu and Trash offsets |
-| Library | Title layout, view labels, header actions, collection row metrics, search width, easing and debounce delay |
-| Windows application menu | App button path, anchor offsets, six main sections, classic desktop labels, command order and accelerators |
-| HelpButtonContent and KeyboardShortcutsModal | Help placement, 260 px width, release area, More menu, shortcut catalog and Windows key substitutions, 960 × 700 maximum dialog size, category overflow, keycaps and search motion |
-| Windows sidebar container, divider and hover handlers | 200 ms slide, docked and floating layouts, hover delay, 270–600 px width range and 10 px keyboard steps |
-| Meeting notes onboarding and calendar launch dialogs | Checklist labels and progress geometry, 900 × 608 split view, sample schedule, disabled transcript layout, 460 px provider chooser and multi-color logos |
-| SecondarySidebar, notification panel and Inbox header | 390 px initial width, 320–600 px resize limits, 200 ms slide, base shadow, icon paths, desktop header controls, filter placement, four views and empty state typography |
-| Sidebar tab defaults, menus and customization panel | Label breakpoints, tab limits, rename field, presets and section controls |
-| Icon button, media menu and public icon catalog | Picker dimensions, 885 tintable vectors, ten light and dark palette pairs, category order, tag ranking and recent icons |
-| Sidebar and outliner | Header and search insets, tab dimensions, nested row geometry, row actions and their section-specific tooltips, icon fade, chevron rotation, label and divider transitions |
-| Desktop breadcrumbs and page link picker | Ancestor overflow, widths, rename field and search prompt |
-| Desktop sharing and publishing | Share anchor, panel size, tab padding, access labels, invitation fields, publish controls, shortcuts, top bar icons and copy tooltip |
-| Toaster | Placement, stack spacing, close button, caption typography, transition scale, repeat animation and hover timer behavior |
-| Shared popup, menu sections and button styles | Desktop row dimensions and spacing, section titles, corner radii, dark shadow layers, transform origins, entrance and exit scale, opacity and easing |
-| SidebarTrash, sidebar trigger and record menu | Popup size and anchor, search field, last editor and location controls, title-only query, result batches and separate restore and deletion buttons |
-| Generic dialog renderer and modal | Confirmation layout, button variants, keyboard focus, underlay and centered 97% scale transition for page, sidebar tab and comment actions |
-| SearchModal | Desktop widths, height limits, top inset, backdrop blur and tint, preview padding, filter transitions, icon shapes and tooltips |
-| Search result card, action bar and simple block preview | Header placeholder, icon overlap, sticky buttons, card and action shadows, title and heading typography, nested callouts, text, to-do, quote, code and table previews, content limits |
-| SearchModal, token pickers, date filter and react-day-picker | Filter ordering, menu placement, dimensions, result labels, sort choices, shortcuts and calendar grid |
-| Page header, page media picker and emoji catalog | Header spacing, controls, 1,843 base emoji, English keywords, search weights, recent-use decay, variation menus, category glyphs, sprite coordinates and solid cover colors |
-| Sidebar section menus and flyouts | Item limits, section order, sorting, hover delays, label text and icons |
-| Selectable drag and tooltip components | Preview opacity, pointer offset, tooltip padding, font, corner radius, delays and placement |
-| Desktop annotation colors, comments, discussion indicator and draft handlers | Text fill and underline palettes, visibility breakpoint, margin card and popup widths, slide distances and duration, action labels, draft prompts and two vector icons |
-| TopbarMoreButton and TopbarMoreMenu | Ordinary desktop page command order, labels, child actions, Windows origin gap, menu widths, font samples and transitions |
-| Action filtering, extension menus and switch controls | Search normalization, scores, nested section labels, pointer delays, submenu alignment, switch dimensions, timing and colors |
-| QuoteBlock and TodoBlock | Quote title visibility, size preferences and insets, task checkbox shape, checkmark, opacity and labels |
-| CalloutBlock, format defaults and block icon actions | Frame radius, padding and border, heading offsets, placeholder, icon and color preferences, first-child behavior, direct picker and compact grip menu picker |
-| BlockMenu and slashMenu | Popup widths, slash menu height, caret offset, placement gaps, trigger exclusions, dismissal thresholds, fixed footer, prompts, suggestions threshold, frequency and recency weights |
-| SelectableHoverMenuOverlay and block padding | Grip and plus geometry, icons, hover hints and heading-specific placement for both text sizes. The grip center is 27 logical pixels left of ordinary text and headings |
-| Grip and keyboard action overlays | A 5 px gap to the left of the grip, vertical centering, separate placement below the block for Ctrl+/ and submenu hover delays |
-| Block color actions and rich text palettes | Command visibility, swatch size and borders, text and background colors, default highlight, recent choices and the selection toolbar grid |
-| Drag and drop handlers | Above and below zones, 25 px edge limit on tall rows, 4 px indicator and drop colors |
-| Block action registry and list renderers | Management action order, Comment placement and shortcut, quote and list choices, code commands, bullet glyphs, numbering, marker widths and nested counters |
-| Block insertion controller, item renderer and color actions | Restoring the selected range, checking for childless empty text, inserting siblings, separate color sections, shortcut examples, desktop row height and tooltip descriptions |
-| Block definitions and text transforms | Order, labels, keywords and vector controls for the 15 basic block types, Code and toggle headings. Separate insertion and conversion lists, heading styles and toggle animation |
-| Simple table template, renderer, edit controls, actions and keyboard handlers | Starting dimensions, font sizes, cell layout, menu order, header restrictions, resize thresholds, selector motion and navigation |
-| Code block, action bar and stylesheet | Padding, font scale, toolbar position and timing, language picker with 89 entries, default language and syntax colors |
-| ClientFramework and KeyboardShortcutsModal | Windows editor shortcuts and inline Markdown markers |
-| Rich text menu, linkMenu and main stylesheet | Horizontal selection toolbar sizing and timing, color swatches, selection color, link panel placement, field and preview dimensions, result limits and labels |
-| Floating and inline contents | Heading threshold, viewport target, rail dimensions, menu spacing, motion, colors, inline indentation, placeholder and help destination |
-| Advanced blocks | Slash registry order, keywords, icons, breadcrumb limits and block equation placeholder, display padding and input size |
-| PageBacklinks and header controls | Visibility, button label, icon, panel width, row spacing, path truncation, ordering and expansion count |
-| HoverPreviewOverlay and desktop tab events | Immediate link actions, delayed page and heading previews, tab eligibility, dismissal timing, hover color transition, copy and globe icons |
-| HoverPagePreview and CollectionItemCover | Width, cover and icon placement, path shortening, title wrapping, block limits, opacity, preview height and fade |
-| Inline mentions | Section order, result limits, menu labels, icons, spacing, anchor offset and maximum height |
-| Date editor | Calendar and menu controls, date and time format choices, input patterns, weekday and relative date rules, time zone names, reminder labels and offsets |
-| Inline emoji commands | Slash labels, colon trigger rules, opening on an empty filter, popup width, anchor gap and keyboard focus |
-| Inline equation menu and formatting controls | Selection strip layout, labels and shortcut hints, equation panel controls, anchor gap and reaction entry point |
-| Suggestion context, comment actions and TopbarStopSuggestModeButton | Add, Delete, Replace and with labels, review tooltips, text styles, button dimensions, hover and pressed colors and entrance timing |
-| inPageFind | Find panel geometry, motion timing, query delay, match controls, tooltips, replacement actions and feedback labels |
-| tabSpacesPopup | Group selector dimensions and row sizing |
-
-The desktop default uses a drop indicator for reordering. Set NORI_TAB_SLIDE=1 to try the alternate animated tab layout.
+Run `cargo test --locked` to check icon rendering, command references and the bundled emoji indexes. The build runs without a Notion installation.
 
 ## Scope
 
@@ -459,7 +379,7 @@ Notion sync covers shared page content. Linked databases support edits to select
 - `src/list.rs` tracks nested list markers and overrides. `src/ui/gutter.rs` positions the insertion and drag controls.
 - `src/table.rs`, `src/table/` and `src/ui/table_view.rs` implement the local simple table model, cell input, merged ranges, resizing, grid and menus.
 - `src/ui/header/picker.rs` and `src/emoji.rs` implement the page and workspace pickers, keyword ranking, variant choices and device-resolution drawing.
-- `src/icons.rs` renders the extracted controls using GPUI. Tests rasterize each registered control and verify that command icons resolve.
+- `src/icons.rs` renders Lucide controls using GPUI. Tests rasterize each registered control and verify that command icons resolve.
 
 ## Image controls
 

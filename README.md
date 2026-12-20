@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/phoenix.png" width="100" alt="Red phoenix on a notebook"></p>
 <h1 align="center">Notion Phoenix</h1>
 <p align="center"><strong>A native, offline-first block editor built with Rust and GPUI.</strong></p>
-<p align="center"><a href="https://github.com/YashjitPal/notion-phoenix-releases/releases">Desktop downloads</a> · <a href="GUIDE.md">User guide</a></p>
+<p align="center"><a href="https://github.com/YashjitPal/notion-phoenix/releases">Desktop downloads</a> · <a href="GUIDE.md">User guide</a> · <a href="#build-from-source">Build from source</a></p>
 
 Open a page, type `/` and start writing. Notes save on your computer. Connect a Notion workspace when you want to work with shared pages or database tables.
 
@@ -9,7 +9,7 @@ Open a page, type `/` and start writing. Notes save on your computer. Connect a 
 
 ## Choose your desktop
 
-Download the package for your machine from [Releases](https://github.com/YashjitPal/notion-phoenix-releases/releases). Each release includes a `SHA256SUMS` file for checking the downloads.
+Download the package for your machine from [Releases](https://github.com/YashjitPal/notion-phoenix/releases). Each release includes a `SHA256SUMS` file for checking the downloads.
 
 | Platform | Download | Run |
 | --- | --- | --- |
@@ -62,8 +62,20 @@ The internal directory name stays `Nori` so existing workspaces still open.
 
 Back up the whole Nori folder, including the workspace index, subfolders and images. Page content and the adjacent SQLite cache are readable on disk. Keep backups private. Credentials use the operating system credential store. Disconnecting keeps downloaded pages.
 
-## About this repository
+## Build from source
 
-This is the public download and documentation repository. The source repository remains private. Report reproducible issues here and remove workspace content, tokens and private file paths before posting.
+Install stable Rust. Windows needs the MSVC toolchain, Visual Studio C++ Build Tools and a Windows SDK. macOS needs Xcode and its command line tools. For Linux, see the [Ubuntu packages used in CI](.github/workflows/release.yml).
 
-Notion Phoenix is an independent project. It is not affiliated with or endorsed by Notion Labs. Third-party licenses and notices are bundled with the desktop builds.
+```sh
+cargo run --locked
+cargo test --locked
+cargo build --release --locked
+```
+
+## Inside the editor
+
+GPUI draws the editor and handles input. The app uses [window-local paint groups](vendor/gpui/src/window/paint_group.rs) for animated menus and [content zoom](vendor/gpui/src/window/content_zoom.rs) to keep text and pointer coordinates aligned. A [background writer](src/persistence.rs) coalesces pending saves across windows. [Math rendering](src/ui/equations.rs) and [syntax highlighting](src/code.rs) work offline.
+
+The editor, window management, input and persistence are written in Rust. The Windows renderer uses Direct3D 11. The project pins [GPUI](https://github.com/zed-industries/gpui) 0.3.0 with [local changes for menus, equations and zoom](GUIDE.md#gpui-source-and-popup-rendering). See the [code map](GUIDE.md#source) and [UI source notes](GUIDE.md#checking-the-ui-sources).
+
+Notion Phoenix is an independent project. It is not affiliated with or endorsed by Notion Labs. See the bundled third-party licenses and notices.
