@@ -1,11 +1,12 @@
-<p align="center"><img src="assets/phoenix.png" width="100" alt="Red phoenix on a notebook"></p>
-<h1 align="center">Notion Phoenix</h1>
-<p align="center"><strong>A native, offline-first block editor built with Rust and GPUI.</strong></p>
-<p align="center"><a href="https://github.com/YashjitPal/notion-phoenix/releases">Desktop downloads</a> · <a href="GUIDE.md">User guide</a> · <a href="#build-from-source">Build from source</a></p>
+# Notion Phoenix
+
+A native, offline-first block editor built with Rust and GPUI. [Download for Windows, macOS or Linux](https://github.com/YashjitPal/notion-phoenix/releases/latest) · [Build from source](#build-from-source) · [User guide](GUIDE.md)
+
+[![Notion Phoenix showing the Links page and three illustrated cards. Download the 28-second product tour.](assets/phoenix-tour.jpg)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)
+
+**[Product tour · 28s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)** · **[Two-way sync in one take · 26s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)** · [Recording notes](#how-the-demo-was-recorded)
 
 Open a page, type `/` and start writing. Notes save on your computer. Connect a Notion workspace when you want to work with shared pages or database tables.
-
-![A native GPUI notebook showing a callout, a typeset equation, Rust code and a checklist](assets/showcase.png)
 
 ## Choose your desktop
 
@@ -62,6 +63,12 @@ The internal directory name stays `Nori` so existing workspaces still open.
 
 Back up the whole Nori folder, including the workspace index, subfolders and images. Page content and the adjacent SQLite cache are readable on disk. Keep backups private. Credentials use the operating system credential store. Disconnecting keeps downloaded pages.
 
+## How the demo was recorded
+
+In the [continuous recording](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4), Notion 7.46.1 is on the left and Phoenix 0.1.7 is on the right. Both start on the same Links page. A script opens a separate test page in each client and types “Ping from Phoenix.” in Phoenix. Once it appears in Notion, the script types “Pong from Notion.” there and returns focus to Phoenix. Refocusing triggers a [background check](SYNC.md). The recording keeps the wait in both directions.
+
+The recorder captured both app windows on Windows 11 and placed the live Task Manager headings and two process rows below them. The app labels and timer were added during capture. The separate product tour uses edited app captures and a still from the opening of this session. Memory varies with open tabs, process lifetimes, cached pages and background work. Both apps were already running, so the recording measures neither startup time nor typical memory use.
+
 ## Build from source
 
 Install stable Rust. Windows needs the MSVC toolchain, Visual Studio C++ Build Tools and a Windows SDK. macOS needs Xcode and its command line tools. For Linux, see the [Ubuntu packages used in CI](.github/workflows/release.yml).
@@ -73,6 +80,8 @@ cargo build --release --locked
 ```
 
 ## Inside the editor
+
+![A native GPUI notebook showing a callout, a typeset equation, Rust code and a checklist](assets/showcase.png)
 
 GPUI draws the editor and handles input. The app uses [window-local paint groups](vendor/gpui/src/window/paint_group.rs) for animated menus and [content zoom](vendor/gpui/src/window/content_zoom.rs) to keep text and pointer coordinates aligned. A [background writer](src/persistence.rs) coalesces pending saves across windows. [Math rendering](src/ui/equations.rs) and [syntax highlighting](src/code.rs) work offline.
 
