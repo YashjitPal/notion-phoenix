@@ -69,4 +69,15 @@ jobs:
         run: |
           cd files
           sha256sum Notion-Phoenix-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --generate-notes Notion-Phoenix-* SHA256SUMS
+          cat > release-notes.md <<'NOTES'
+          **Unofficial client, not affiliated with Notion Labs.**
+
+          - **Windows** — Extract the entire ZIP before opening **Notion Phoenix.exe**. Avoid running it from ZIP preview. The unsigned v0.1 build may trigger “Windows protected your PC” in SmartScreen. Only after verifying the download and trusting its source, use **More info → Run anyway**.
+          - **macOS** — Drag Phoenix into Applications. The app has an ad hoc signature and no Apple notarization. Gatekeeper may report an unidentified developer or say it cannot be verified.
+          - **Linux** — Extract the archive and run `./Notion-Phoenix/notion-phoenix`. Check the included SHA256SUMS for your platform before launching.
+
+          **Privacy and sync** — Phoenix sends workspace requests directly to Notion. Desktop OAuth uses a local callback and exchanges the code with Notion. The optional broker example only handles authentication in separate deployments. External media and update checks can contact image hosts and GitHub. Edits wait for a short typing pause so Phoenix can batch writes within Notion’s API limits.
+
+          **Planned** — Faster sync and optional AI with your own API key.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --notes-file release-notes.md --generate-notes Notion-Phoenix-* SHA256SUMS
