@@ -302,7 +302,8 @@ mod tests {
             blocks: vec![Block {
                 presentation: Some(Presentation::Group),
                 ..Default::default()
-            }],
+            }]
+            .into(),
             ..Default::default()
         };
         for ratio in [0.25, 0.75] {

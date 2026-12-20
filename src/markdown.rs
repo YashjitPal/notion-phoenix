@@ -302,7 +302,7 @@ impl Page {
             blocks.push(Block::default())
         }
         Self {
-            blocks,
+            blocks: blocks.into(),
             created: Some(crate::workspace::now()),
             title: title.to_owned(),
             ..Default::default()

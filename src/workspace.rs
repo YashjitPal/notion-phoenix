@@ -144,7 +144,7 @@ pub struct Page {
     pub minimal_comments: bool,
     #[serde(default)]
     pub meeting_note: bool,
-    pub blocks: Vec<Block>,
+    pub(crate) blocks: crate::blocks::Blocks,
 }
 
 impl Block {
@@ -183,15 +183,7 @@ impl Page {
         })
     }
     pub fn display_icon(&self) -> &str {
-        if self.icon.is_empty()
-            && self.blocks.iter().any(|b| {
-                !b.text.trim().is_empty()
-                    || b.kind != Kind::Text
-                    || b.image.is_some()
-                    || b.presentation.is_some()
-                    || b.target.is_some()
-            })
-        {
+        if self.icon.is_empty() && self.blocks.has_content() {
             "builtin:page-text"
         } else {
             &self.icon
@@ -563,7 +555,7 @@ pub struct Workspace {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub notion: std::collections::BTreeMap<usize, crate::notion::Link>,
     #[serde(default)]
-    pub preferences: crate::ui::Preferences,
+    pub(crate) preferences: crate::ui::Preferences,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent_colors: Vec<crate::block::Color>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -571,7 +563,7 @@ pub struct Workspace {
     #[serde(default)]
     pub code_preferences: crate::code::Code,
     #[serde(default)]
-    pub callout_defaults: crate::block::CalloutDefaults,
+    pub(crate) callout_defaults: crate::block::CalloutDefaults,
     #[serde(default)]
     pub large_quotes: bool,
     #[serde(default)]
@@ -597,13 +589,13 @@ pub struct Workspace {
     #[serde(default)]
     pub tabs: Vec<usize>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub library_tabs: std::collections::BTreeMap<usize, crate::ui::LibraryView>,
+    pub(crate) library_tabs: std::collections::BTreeMap<usize, crate::ui::LibraryView>,
     #[serde(default)]
     pub active_tab: Option<usize>,
     #[serde(default)]
     pub pinned: usize,
     #[serde(default)]
-    pub groups: Vec<crate::tabs::Group<()>>,
+    pub(crate) groups: Vec<crate::tabs::Group<()>>,
     #[serde(default)]
     pub active_group: usize,
     #[serde(default)]
@@ -613,7 +605,7 @@ pub struct Workspace {
     #[serde(default)]
     pub navigation: crate::navigation::Navigation,
     #[serde(default)]
-    pub inbox: crate::ui::InboxPreferences,
+    pub(crate) inbox: crate::ui::InboxPreferences,
 }
 
 fn expanded_by_default() -> bool {
@@ -717,19 +709,21 @@ impl Workspace {
             .filter(|i| {
                 let p = &self.pages[*i];
                 p.name().to_lowercase().contains(&q)
-                    || p.blocks.iter().any(|b| {
-                        if matches!(
-                            b.presentation,
-                            Some(crate::notion::Presentation::Card { .. })
-                        ) {
-                            return self.visible_text(b).to_lowercase().contains(&q);
-                        }
-                        b.marks.plain_text(&b.text).to_lowercase().contains(&q)
-                            || b.table.as_ref().is_some_and(|t| {
-                                t.rows.iter().flatten().any(|c| {
-                                    c.marks.plain_text(&c.text).to_lowercase().contains(&q)
+                    || p.blocks.inspect(|rows| {
+                        rows.iter().any(|b| {
+                            if matches!(
+                                b.presentation,
+                                Some(crate::notion::Presentation::Card { .. })
+                            ) {
+                                return self.visible_text(b).to_lowercase().contains(&q);
+                            }
+                            b.marks.plain_text(&b.text).to_lowercase().contains(&q)
+                                || b.table.as_ref().is_some_and(|t| {
+                                    t.rows.iter().flatten().any(|c| {
+                                        c.marks.plain_text(&c.text).to_lowercase().contains(&q)
+                                    })
                                 })
-                            })
+                        })
                     })
             })
             .collect()
@@ -737,7 +731,7 @@ impl Workspace {
 
     pub(crate) fn blank() -> Self {
         Self::with_pages(vec![Page {
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         }])
     }
@@ -921,7 +915,8 @@ mod tests {
                 ..Default::default()
             },
             Block::default(),
-        ];
+        ]
+        .into();
         p.normalize_with_defaults(Some(&w.callout_defaults));
         let at = p.paste_lines(0, "first\nsecond\nthird", &Default::default());
         assert_eq!(at, 2);
@@ -946,7 +941,8 @@ mod tests {
                     ..Default::default()
                 },
                 Block::default(),
-            ],
+            ]
+            .into(),
             ..Default::default()
         };
         let key = page.blocks[0].key;
@@ -1047,7 +1043,8 @@ mod tests {
                         ..Default::default()
                     },
                     Block::default(),
-                ],
+                ]
+                .into(),
                 ..Default::default()
             };
             assert_eq!(page.join_next(1), None);
@@ -1075,7 +1072,8 @@ mod tests {
             blocks: vec![Block {
                 text: "📝".into(),
                 ..Default::default()
-            }],
+            }]
+            .into(),
             ..Default::default()
         };
         assert_eq!(p.merge(1), Some((0, 6)));
@@ -1175,7 +1173,7 @@ mod shortcut_tests {
     #[test]
     fn literal_transforms_and_continuation() {
         let mut p = Page {
-            blocks: vec![Block::default(); 3],
+            blocks: vec![Block::default(); 3].into(),
             ..Default::default()
         };
         for (key, kind) in [

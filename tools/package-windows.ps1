@@ -9,8 +9,8 @@ if ((Get-Item -LiteralPath $exe).VersionInfo.ProductName -ne 'Notion Phoenix') {
     throw 'Build the branded release executable before packaging.'
 }
 Copy-Item -LiteralPath $exe -Destination "$stage/Notion Phoenix.exe"
-Copy-Item -Path "$root/README.md", "$root/GUIDE.md", "$root/SYNC.md", "$root/LICENSE-*", "$root/NOTICE-*" -Destination $stage
-Copy-Item -Path "$root/assets/phoenix.png", "$root/assets/editor.png", "$root/assets/showcase.png", "$root/assets/sync.png" -Destination "$stage/assets"
+Copy-Item -Path "$root/README.md", "$root/GUIDE.md", "$root/SYNC.md", "$root/LICENSE", "$root/LICENSE-*", "$root/NOTICE-*" -Destination $stage
+Copy-Item -Path "$root/assets/tour.webp", "$root/assets/sync-demo.webp", "$root/assets/phoenix.png", "$root/assets/editor.png", "$root/assets/showcase.png", "$root/assets/sync.png" -Destination "$stage/assets"
 $archive = Join-Path $dist 'Notion-Phoenix-Windows-x64.zip'
 Compress-Archive -Path "$stage/*" -DestinationPath $archive -Force
 $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()

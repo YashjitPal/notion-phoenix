@@ -289,10 +289,9 @@ impl crate::Workspace {
     fn embedded_source(&self, db: &crate::notion::database::Index) -> bool {
         db.is_inline.unwrap_or_else(|| {
             self.pages.iter().filter(|p| !p.trashed).any(|page| {
-                page.blocks.iter().any(|block|{
-                matches!(&block.presentation,Some(crate::notion::Presentation::Card{kind,remote,..})
-                    if kind=="child_database" && db.parent.as_ref()==Some(remote))
-            })
+                page.blocks.child_cards().any(|(kind, remote)| {
+                    kind == "child_database" && db.parent.as_ref() == Some(remote)
+                })
             })
         })
     }

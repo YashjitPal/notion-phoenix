@@ -1,12 +1,16 @@
 # How sync works
 
+**Unofficial client, not affiliated with Notion Labs.**
+
+Workspace sync goes directly to Notion’s API. The desktop OAuth flow uses your own connection and a localhost callback. [The optional broker](tools/oauth_broker.py) demonstrates a separate login exchange and does not relay page content. See [installation warnings](README.md#choose-your-desktop) and [storage and privacy](README.md#storage-and-privacy).
+
 Open a linked page in a connected workspace and start working. Phoenix draws the saved copy immediately. The primary window runs one network job at a time for the active workspace, including requests from its other windows. A local workspace never contacts Notion for page sync.
 
 ## What triggers a check
 
 | Event | Action |
 | --- | --- |
-| Open a linked page, switch back to a tab or focus a Phoenix window | Queue a fresh background read of the visible page. Bypass the saved block snapshot even when Notion reports the same edit time. |
+| Open a linked page, switch back to a tab or focus a Phoenix window | Queue a fresh background read of the visible page. Restoring an offloaded tab uses the local copy and skips the extra read while its last check is still fresh. Bypass the saved block snapshot even when Notion reports the same edit time. |
 | Keep an ordinary page focused | Check metadata about every two seconds. Pull the blocks when the revision changes or the matching snapshot is more than five seconds old. |
 | View a database | Aim for a new query every ten seconds for an open data source and twelve seconds for an embedded one. |
 | Leave a window in the background | Slow its open page to about fifteen seconds and its databases to about a minute while Phoenix is running. |

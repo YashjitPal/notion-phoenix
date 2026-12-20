@@ -215,7 +215,8 @@ mod tests {
             blocks: vec![Block {
                 text: s.into(),
                 ..Default::default()
-            }],
+            }]
+            .into(),
             ..Default::default()
         }
     }

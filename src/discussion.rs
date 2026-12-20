@@ -535,7 +535,8 @@ mod tests {
             blocks: vec![Block {
                 text: "ab☀cd".into(),
                 ..Default::default()
-            }],
+            }]
+            .into(),
             ..Default::default()
         };
         Anchor {

@@ -342,14 +342,19 @@ impl Marks {
         let on = !self.active(range.clone(), format);
         self.apply(range, |style| style.set(format, on))
     }
-    pub(crate) fn references_page(&self, id: usize, url: &str) -> bool {
-        self.0.iter().any(|run| {
-            run.style.link.as_deref() == Some(url)
-                || run
-                    .style
-                    .mention
-                    .as_ref()
-                    .is_some_and(|m| m.target == crate::mention::Target::Page(id))
+    pub(crate) fn page_links(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0.iter().flat_map(|run| {
+            let link = run
+                .style
+                .link
+                .as_deref()
+                .and_then(|url| url.strip_prefix("nori://local/page/"))
+                .and_then(|id| id.parse::<usize>().ok().filter(|n| n.to_string() == id));
+            let mention = run.style.mention.as_ref().and_then(|m| match m.target {
+                crate::mention::Target::Page(id) => Some(id),
+                _ => None,
+            });
+            link.into_iter().chain(mention)
         })
     }
     pub(crate) fn has_destinations(&self) -> bool {

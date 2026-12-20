@@ -263,7 +263,7 @@ mod tests {
         ws.queue_page(0, "a".into());
         assert_eq!(ws.ready_page("a", now(), &HashMap::new()), Some(0));
         ws.pages.push(Page {
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         });
         ws.queue_destination(1, "a".into(), Some(0), true);

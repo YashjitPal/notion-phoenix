@@ -36,6 +36,8 @@ pub(crate) struct Header {
     pub(super) showing_links: bool,
     over: bool,
     cover_over: bool,
+    cover_fade: Tween,
+    cover_bounds: ScrollHandle,
     pub(crate) reposition_button: ScrollHandle,
     pub(crate) position_save: ScrollHandle,
     cover_overflow: Option<f32>,
@@ -67,6 +69,21 @@ pub(crate) struct Header {
     pub(crate) grid: ScrollHandle,
 }
 
+pub(super) fn page_icon_metrics(symbol: &str) -> (f32, f32) {
+    match Picker::for_symbol(symbol) {
+        Picker::Custom => (140., 80.),
+        _ => (PAGE_EMOJI, PAGE_ICON_OVERLAP),
+    }
+}
+
+#[cfg(test)]
+#[core::prelude::v1::test]
+fn uploaded_artwork_has_its_own_header_box() {
+    assert_eq!(page_icon_metrics("file:/picture.png"), (140., 80.));
+    assert_eq!(page_icon_metrics("🥝"), (78., 42.));
+    assert_eq!(page_icon_metrics("icon:book"), (78., 42.));
+}
+
 pub(super) fn page_header(
     p: &Page,
     h: &mut Header,
@@ -93,6 +110,7 @@ pub(super) fn page_header(
         let path = emoji::local_path(&p.cover);
         let mut cover = row()
             .id("page-cover")
+            .track_scroll(&h.cover_bounds)
             .relative()
             .h(px(height))
             .ml(px(-inset))
@@ -115,18 +133,24 @@ pub(super) fn page_header(
         } else if let Ok(color) = u32::from_str_radix(&p.cover, 16) {
             cover = cover.bg(rgb(color));
         }
-        let mut bar = row()
+        let show = h.position.is_some() || (h.cover_over && !cx.has_active_drag());
+        let alpha = h.cover_fade.animate(f32::from(show), 200., w, cx);
+        let mut bar = pictures::strip()
             .absolute()
             .top(px(12.))
             .right(px(12.))
-            .p(px(2.))
-            .rounded(px(8.))
-            .bg(rgb(POPOVER))
-            .border_1()
-            .border_color(rgb(BORDER))
-            .shadow_sm()
+            .opacity(alpha)
+            .text_color(rgb(LABEL))
             .text_size(px(CAPTION_FONT));
-        let separator = || div().h(px(16.)).w(px(1.)).bg(rgb(BORDER));
+        let action = |id: &'static str| button(id).h(px(24.)).rounded(px(4.));
+        let separator = || {
+            div()
+                .h(px(16.))
+                .w(px(1.))
+                .mx(px(4.))
+                .rounded(px(2.))
+                .bg(rgb(PRIMARY_BORDER))
+        };
         if let Some(position) = h.position.filter(|_| !p.locked) {
             cover = cover.child(
                 div()
@@ -174,7 +198,7 @@ pub(super) fn page_header(
             );
             bar = bar
                 .child(
-                    button("cover-save")
+                    action("cover-save")
                         .track_scroll(&h.position_save)
                         .child("Save position")
                         .on_click(cx.listener(|s, _, _, cx| {
@@ -188,8 +212,7 @@ pub(super) fn page_header(
                             cx.notify();
                         })),
                 )
-                .child(separator())
-                .child(button("cover-cancel").child("Cancel").on_click(cx.listener(
+                .child(action("cover-cancel").child("Cancel").on_click(cx.listener(
                     |s, _, _, cx| {
                         s.header.position = None;
                         s.header.drag = None;
@@ -197,20 +220,20 @@ pub(super) fn page_header(
                     },
                 )));
             cover = cover.child(bar);
-        } else if h.cover_over && !cx.has_active_drag() {
+        } else if show || alpha > 0. {
             if !p.locked {
-                bar = bar.child(button("change-cover").child("Change cover").on_click(
-                    cx.listener(|s, e: &ClickEvent, w, cx| {
+                bar = bar.child(action("change-cover").child("Change").on_click(cx.listener(
+                    |s, e: &ClickEvent, w, cx| {
                         s.menu_anchor = e.position();
                         s.show(Popup::Cover, w, cx);
-                    }),
-                ));
+                    },
+                )));
                 if let Some(source) = path.clone() {
-                    let width = f32::from(w.viewport_size().width);
+                    let width = f32::from(h.cover_bounds.bounds().size.width);
                     bar = bar
                         .child(separator())
                         .child(
-                            button("cover-reposition")
+                            action("cover-reposition")
                                 .track_scroll(&h.reposition_button)
                                 .child("Reposition")
                                 .on_click(cx.listener(move |s, _, _, cx| {
@@ -226,9 +249,12 @@ pub(super) fn page_header(
             }
             if let Some(source) = path {
                 bar = bar.child(
-                    button("cover-download")
-                        .child(icon("page-import", 16.))
-                        .tip("Download", None, TipPlacement::Below, 0.)
+                    action("cover-download")
+                        .w(px(24.))
+                        .px_0()
+                        .justify_center()
+                        .child(pictures::glyph("Download"))
+                        .tip("Download", None, TipPlacement::Above, 0.)
                         .on_click(cx.listener(move |_, _, w, cx| {
                             let source = source.clone();
                             let file = format!(
@@ -270,29 +296,27 @@ pub(super) fn page_header(
         header = header.child(cover);
     }
     if has_icon {
-        let top = if has_cover {
-            -PAGE_ICON_OVERLAP
-        } else {
-            PAGE_INSET
-        };
+        // Desktop page headers use separate image and emoji boxes.
+        let (size, overlap) = page_icon_metrics(&p.icon);
+        let top = if has_cover { -overlap } else { PAGE_INSET };
         header = header.child(
             row()
                 .id("page-icon")
                 .relative()
                 .mt(px(top))
                 .ml(px(PAGE_ICON_START))
-                .size(px(PAGE_EMOJI))
+                .size(px(size))
                 .flex_shrink_0()
                 .track_scroll(&h.icon)
                 .justify_center()
                 .items_center()
-                .rounded(px(PAGE_EMOJI * 0.25))
+                .rounded(px(size * 0.25))
                 .when(!p.locked, |el| {
                     el.cursor_pointer()
                         .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
                         .on_click(cx.listener(|s, _, w, cx| s.open_icon_picker(w, cx)))
                 })
-                .child(icons::page_symbol(p.display_icon(), PAGE_EMOJI)),
+                .child(icons::page_symbol(p.display_icon(), size)),
         );
     }
     let top = if has_icon {

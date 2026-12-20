@@ -104,7 +104,7 @@ impl Workspace {
                 purged: true,
                 trashed: true,
                 title: TRASH_DELETED.into(),
-                blocks: vec![Block::default()],
+                blocks: vec![Block::default()].into(),
                 ..Default::default()
             };
         }

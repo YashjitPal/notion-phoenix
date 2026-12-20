@@ -373,7 +373,8 @@ mod tests {
                 callout_icon: Some(String::new()),
                 ..Default::default()
             },
-        ];
+        ]
+        .into();
         let path =
             std::env::temp_dir().join(format!("nori-legacy-callout-{}.json", std::process::id()));
         let mut data = serde_json::to_value(ws).unwrap();
@@ -489,7 +490,8 @@ mod tests {
                     color: Some(w.last_color()),
                     ..Default::default()
                 },
-            ],
+            ]
+            .into(),
             ..Default::default()
         };
         page.blocks[1].marks.apply(0..2, |style| {

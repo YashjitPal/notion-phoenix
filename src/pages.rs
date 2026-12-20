@@ -82,10 +82,7 @@ impl PageUi {
 }
 impl Page {
     pub fn children(&self) -> impl Iterator<Item = usize> + '_ {
-        self.blocks
-            .iter()
-            .filter(|b| b.kind == Kind::Page)
-            .filter_map(|b| b.target)
+        self.blocks.children()
     }
     fn attach(&mut self, id: usize, at: usize, level: u16) {
         let block = Block {
@@ -94,7 +91,8 @@ impl Page {
             level,
             ..Default::default()
         };
-        self.blocks.insert(at.min(self.blocks.len()), block);
+        let at = at.min(self.blocks.len());
+        self.blocks.insert(at, block);
         self.normalize_levels();
         self.mark_edited();
     }
@@ -238,7 +236,7 @@ impl Workspace {
         self.pages.push(Page {
             created: Some(crate::workspace::now()),
             title,
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         });
         let p = &mut self.pages[parent];
@@ -402,7 +400,7 @@ impl Workspace {
                 self.recent.push(self.pages.len());
                 self.pages.push(Page {
                     created: Some(crate::workspace::now()),
-                    blocks: vec![Block::default()],
+                    blocks: vec![Block::default()].into(),
                     ..Default::default()
                 });
             }
@@ -660,7 +658,7 @@ impl Nori {
         self.workspace.pages.push(Page {
             created: Some(crate::workspace::now()),
             title,
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         });
         self.workspace

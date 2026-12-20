@@ -5,7 +5,7 @@ root=$(mktemp -d)
 app="$root/Notion Phoenix.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist
 cp target/release/nori "$app/Contents/MacOS/Notion Phoenix"
-cp LICENSE-* NOTICE-* README.md GUIDE.md SYNC.md "$app/Contents/Resources/"
+cp LICENSE LICENSE-* NOTICE-* README.md GUIDE.md SYNC.md "$app/Contents/Resources/"
 version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
 plist="$app/Contents/Info.plist"
 plutil -create xml1 "$plist"
@@ -13,7 +13,7 @@ plutil -insert CFBundleName -string "Notion Phoenix" "$plist"
 plutil -insert CFBundleExecutable -string "Notion Phoenix" "$plist"
 icons=$(mktemp -d)/Phoenix.iconset
 mkdir -p "$icons" "$app/Contents/Resources/assets"
-cp assets/{editor,sync,showcase,phoenix}.png "$app/Contents/Resources/assets/"
+cp assets/tour.webp assets/sync-demo.webp assets/{editor,sync,showcase,phoenix}.png "$app/Contents/Resources/assets/"
 for n in 16 32 128 256 512; do
     sips -z "$n" "$n" assets/phoenix.png --out "$icons/icon_${n}x${n}.png"
     sips -z "$((2*n))" "$((2*n))" assets/phoenix.png --out "$icons/icon_${n}x${n}@2x.png"

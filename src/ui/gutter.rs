@@ -258,7 +258,8 @@ mod tests {
                     blocks: vec![Block {
                         kind,
                         ..Default::default()
-                    }],
+                    }]
+                    .into(),
                     ..Default::default()
                 };
                 let m = Metrics::for_block(&page, 0);

@@ -7,6 +7,7 @@ pub fn open(file: &Path) -> Result<Connection> {
     let db = Connection::open(file.with_extension("notion.sqlite3"))?;
     db.execute_batch(
         "PRAGMA journal_mode=WAL;
+        PRAGMA cache_size=-16384;
         CREATE TABLE IF NOT EXISTS snapshots(
             page TEXT PRIMARY KEY, revision TEXT NOT NULL,
             fetched INTEGER NOT NULL, payload BLOB NOT NULL
@@ -82,4 +83,29 @@ pub(super) fn receipts(db: &Connection, source: &str) -> Result<Vec<Receipt>> {
         items.push(serde_json::from_slice(&row.get::<_, Vec<u8>>(0)?)?);
     }
     Ok(items)
+}
+
+#[test]
+fn bounded_indexed_snapshot_cache() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = open(&dir.path().join("workspace.json"))?;
+    assert_eq!(
+        db.query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0))?,
+        "wal"
+    );
+    assert_eq!(
+        db.query_row("PRAGMA cache_size", [], |r| r.get::<_, i64>(0))?,
+        -16384
+    );
+    for query in [
+        "SELECT payload FROM snapshots WHERE page=?1 AND revision=?2",
+        "SELECT receipt FROM appended WHERE source=?1 AND remote=?2",
+    ] {
+        let plan: String =
+            db.query_row(&format!("EXPLAIN QUERY PLAN {query}"), ["a", "b"], |r| {
+                r.get(3)
+            })?;
+        assert!(plan.contains("SEARCH") && plan.contains("INDEX"), "{plan}");
+    }
+    Ok(())
 }

@@ -157,7 +157,7 @@ impl Outline {
                 } else {
                     ((f32::from(w.viewport_size().height) - tab_height(w)) * PAGE_COVER_VH / 100.)
                         .max(PAGE_EMOJI)
-                        + PAGE_EMOJI
+                        + super::header::page_icon_metrics(&p.icon).0
                         + 14.
                 };
                 (height / TOC_TARGET_DIVISOR)

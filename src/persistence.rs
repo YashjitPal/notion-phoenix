@@ -15,7 +15,7 @@ struct Queue {
 
 pub struct Writer {
     queue: Arc<Mutex<Queue>>,
-    wake: Option<mpsc::SyncSender<()>>,
+    wake: Option<mpsc::SyncSender<Option<mpsc::Sender<()>>>>,
     worker: Option<thread::JoinHandle<()>>,
 }
 impl gpui::Global for Writer {}
@@ -24,9 +24,9 @@ impl Writer {
     pub fn new(file: PathBuf) -> Self {
         let queue = Arc::new(Mutex::new(Queue::default()));
         let state = Arc::clone(&queue);
-        let (wake, rx) = mpsc::sync_channel(1);
+        let (wake, rx) = mpsc::sync_channel::<Option<mpsc::Sender<()>>>(1);
         let worker = thread::spawn(move || {
-            while rx.recv().is_ok() {
+            while let Ok(barrier) = rx.recv() {
                 let next = state.lock().unwrap().latest.take();
                 if let Some(snapshot) = next {
                     let error = snapshot
@@ -34,6 +34,9 @@ impl Writer {
                         .err()
                         .map(|e| format!("Could not save changes. {e}"));
                     state.lock().unwrap().error = error;
+                }
+                if let Some(done) = barrier {
+                    let _ = done.send(());
                 }
             }
         });
@@ -47,11 +50,19 @@ impl Writer {
         let latest = workspace.clone();
         let old = self.queue.lock().unwrap().latest.replace(latest);
         drop(old);
-        if let Err(mpsc::TrySendError::Disconnected(())) = self.wake.as_ref().unwrap().try_send(())
+        if let Err(mpsc::TrySendError::Disconnected(_)) = self.wake.as_ref().unwrap().try_send(None)
         {
             return Some("Workspace save worker stopped.".into());
         }
         self.error()
+    }
+    // A queued notification may already have been consumed while the writer
+    // is still replacing the file. Wait for acknowledgement after that write.
+    pub fn flush(&self) -> bool {
+        let (tx, rx) = mpsc::channel();
+        self.wake.as_ref().is_some_and(|w| w.send(Some(tx)).is_ok())
+            && rx.recv().is_ok()
+            && self.error().is_none()
     }
     pub fn finish(mut self) -> Option<String> {
         self.wake.take();
@@ -88,6 +99,8 @@ fn drains_latest_snapshot_on_close() {
             ws.pages[0].title = format!("Edit {i}");
             assert!(writer.enqueue(&ws).is_none());
         }
+        assert!(writer.flush());
+        assert_eq!(Workspace::read(&file).unwrap().pages[0].title, "Edit 79");
     }
     assert_eq!(Workspace::read(&file).unwrap().pages[0].title, "Edit 79");
     std::fs::remove_file(file).unwrap();

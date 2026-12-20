@@ -130,8 +130,10 @@ pub fn hash(value: impl Serialize) -> String {
 }
 
 fn fingerprint(page: &Page) -> String {
-    let blocks: Vec<_> = page.blocks.iter().map(canonical).collect();
-    hash((&page.title, &page.icon, blocks))
+    page.blocks.inspect(|rows| {
+        let blocks: Vec<_> = rows.iter().map(canonical).collect();
+        hash((&page.title, &page.icon, blocks))
+    })
 }
 
 // Only compare fields that represent shared content. A fold, a local comment

@@ -190,11 +190,8 @@ impl Nori {
                 list = list.child(self.page_row(key, depth, active, w, cx));
                 if expanded {
                     let mut children = self.workspace.pages[id].children().collect::<Vec<_>>();
-                    for b in &self.workspace.pages[id].blocks {
-                        if let Some(crate::notion::Presentation::Card { kind, remote, .. }) =
-                            &b.presentation
-                            && matches!(kind.as_str(), "child_page" | "child_database")
-                            && let Some(child) = self.workspace.local_target(remote)
+                    for (kind, remote) in self.workspace.pages[id].blocks.child_cards() {
+                        if let Some(child) = self.workspace.local_target(remote)
                             && (kind == "child_page"
                                 || self
                                     .workspace

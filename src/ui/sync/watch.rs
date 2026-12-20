@@ -188,14 +188,23 @@ impl Nori {
     }
 
     pub(crate) fn follow_page(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.follow_cached_page(false, w, cx)
+    }
+
+    pub(crate) fn follow_cached_page(
+        &mut self,
+        restored: bool,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let current =
             (self.library_view().is_none() && self.trash_preview().is_none()).then_some(self.id());
-        let refresh = self
-            .workspace
-            .notion
-            .get(&self.id())
-            .is_some_and(|link| link.automatic)
-            && !self.workspace.pause_imports
+        let refresh = self.workspace.notion.get(&self.id()).is_some_and(|link| {
+            link.automatic
+                && (!restored
+                    || crate::workspace::now().saturating_sub(link.synced)
+                        >= if link.database.is_some() { 10 } else { 2 })
+        }) && !self.workspace.pause_imports
             && !self.page().locked;
         let window = cx.entity_id();
         self.watch(cx)

@@ -18,7 +18,10 @@ impl Page {
     pub fn normalize_levels(&mut self) {
         self.normalize_with_defaults(None);
     }
-    pub fn normalize_with_defaults(&mut self, defaults: Option<&crate::block::CalloutDefaults>) {
+    pub(crate) fn normalize_with_defaults(
+        &mut self,
+        defaults: Option<&crate::block::CalloutDefaults>,
+    ) {
         let mut limit = 0;
         for b in &mut self.blocks {
             b.level = b.level.min(limit);
@@ -187,7 +190,12 @@ impl Page {
             _ => return None,
         })
     }
-    pub fn relocate(&mut self, index: usize, target: usize, placement: Placement) -> Option<usize> {
+    pub(crate) fn relocate(
+        &mut self,
+        index: usize,
+        target: usize,
+        placement: Placement,
+    ) -> Option<usize> {
         if index >= self.blocks.len() || target >= self.blocks.len() {
             return None;
         }

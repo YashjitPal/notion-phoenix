@@ -381,7 +381,7 @@ fn presentation_does_not_change_sync_content() -> Result<()> {
     block.presentation = presentation::describe("paragraph", B, &data);
     assert_eq!(block.presentation, Some(Presentation::Mention(A.into())));
     let mut p = Page {
-        blocks: vec![block],
+        blocks: vec![block].into(),
         ..Default::default()
     };
     let before = fingerprint(&p);
@@ -410,7 +410,7 @@ fn local_button_text_matches_preview_and_search() {
         }),
         ..Default::default()
     };
-    ws.pages[0].blocks = vec![button];
+    ws.pages[0].blocks = vec![button].into();
     assert_eq!(ws.visible_text(&ws.pages[0].blocks[0]), "Preview sample");
     assert!(ws.search("Preview sample").contains(&0));
     assert!(!ws.search("[unsupported]").contains(&0));

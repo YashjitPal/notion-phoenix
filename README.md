@@ -1,25 +1,27 @@
-# Notion Phoenix
+<div align="center">
+  <img src="assets/phoenix.png" width="72" alt="">
+  <h1>Notion Phoenix</h1>
+  <p>A native editor for your Notion pages and offline notebooks, built with Rust and GPUI.</p>
+  <p><strong>Unofficial client, not affiliated with Notion Labs.</strong></p>
+  <p><a href="#choose-your-desktop"><strong>Download for desktop</strong></a> · <a href="#how-the-demo-was-recorded">Watch two-way sync</a> · <a href="GUIDE.md">User guide</a> · <a href="#build-from-source">Build from source</a></p>
+</div>
 
-A native, offline-first block editor built with Rust and GPUI. [Download for Windows, macOS or Linux](https://github.com/YashjitPal/notion-phoenix/releases/latest) · [Build from source](#build-from-source) · [User guide](GUIDE.md)
+[![Preview of Phoenix opening Links and editing a page. Select to download the full tour.](assets/tour.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)
 
-[![Notion Phoenix showing the Links page and three illustrated cards. Download the 28-second product tour.](assets/phoenix-tour.jpg)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)
+**[Watch the 28-second tour ↗](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)** · [See a round trip between Phoenix and Notion in 26 seconds ↗](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)
 
-**[Product tour · 28s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)** · **[Two-way sync in one take · 26s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)** · [Recording notes](#how-the-demo-was-recorded)
-
-Open a page, type `/` and start writing. Notes save on your computer. Connect a Notion workspace when you want to work with shared pages or database tables.
+Open a cached page on a train, keep writing through a dead zone, then let Phoenix send supported edits when you reconnect. For notes that should stay on your computer, create a separate offline workspace. You can use it without an account.
 
 ## Choose your desktop
 
-Download the package for your machine from [Releases](https://github.com/YashjitPal/notion-phoenix/releases). Each release includes a `SHA256SUMS` file for checking the downloads.
-
-| Platform | Download | Run |
+| Platform | Latest download | Getting started |
 | --- | --- | --- |
-| Windows x64 | `Notion-Phoenix-Windows-x64.zip` | Extract the folder and open **Notion Phoenix.exe**. |
-| macOS · Apple silicon | `Notion-Phoenix-macOS-arm64.dmg` | Open the disk image and drag **Notion Phoenix** to Applications. |
-| macOS · Intel | `Notion-Phoenix-macOS-x64.dmg` | Use this image for Macs with Intel processors. |
-| Linux x64 | `Notion-Phoenix-Linux-x64.tar.gz` | Extract the archive and run `./Notion-Phoenix/notion-phoenix`. |
+| Windows x64 | [Windows ZIP](https://github.com/YashjitPal/notion-phoenix/releases/latest/download/Notion-Phoenix-Windows-x64.zip) | **Extract the entire ZIP** before opening **Notion Phoenix.exe**. Running it from the ZIP preview can leave files behind. |
+| macOS | [Apple silicon](https://github.com/YashjitPal/notion-phoenix/releases/latest/download/Notion-Phoenix-macOS-arm64.dmg) · [Intel](https://github.com/YashjitPal/notion-phoenix/releases/latest/download/Notion-Phoenix-macOS-x64.dmg) | Open the disk image and drag **Notion Phoenix** into Applications. |
+| Linux x64 | [Linux tar.gz](https://github.com/YashjitPal/notion-phoenix/releases/latest/download/Notion-Phoenix-Linux-x64.tar.gz) | Extract and run `./Notion-Phoenix/notion-phoenix`. Built for Ubuntu 24.04 with Vulkan and X11 or Wayland. |
 
-Windows builds are unsigned. Mac builds have ad hoc signatures and no Apple notarization. Your operating system may warn or block launch. Linux builds target Ubuntu 24.04 with a Vulkan driver and X11 or Wayland.
+> [!IMPORTANT]
+> Check the [release](https://github.com/YashjitPal/notion-phoenix/releases/latest) and [SHA256SUMS](https://github.com/YashjitPal/notion-phoenix/releases/latest/download/SHA256SUMS) before running a download. Windows v0.1 builds are unsigned. SmartScreen may say “Windows protected your PC”. Only if you trust the source and verified the file, choose **More info → Run anyway**. macOS builds are ad hoc signed without Apple notarization. Gatekeeper may report an unidentified developer or say the app cannot be verified.
 
 ## First minute
 
@@ -32,13 +34,28 @@ Windows builds are unsigned. Mac builds have ad hoc signatures and no Apple nota
 | Work across pages | Open tabs, pin a reference or link to a heading with **@**. |
 | Bring a file in or out | Open the page menu and choose **More** for Markdown import and export. |
 
+## How the demo was recorded
+
+[![One continuous take. Phoenix sends a line to Notion, then receives the reply. Task Manager is visible below both windows.](assets/sync-demo.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)
+
+**[Watch the full-resolution recording · 26s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)**
+
+Notion 7.46.1 is on the left and Phoenix 0.1.7 is on the right. Both start on **Links**. A script opens a shared test page in both clients.
+
+| Watch for | What happens |
+| --- | --- |
+| Phoenix → Notion | The script types “Ping from Phoenix.” on the right. The line appears in Notion on the left. |
+| Notion → Phoenix | The script types “Pong from Notion.” on the left, then returns focus to Phoenix. A [background check](SYNC.md) brings the reply across. |
+
+Both waits are included in the recording. The Windows 11 capture places two live Task Manager rows below the app windows. Labels and a timer were added during capture. Both apps were already running. The memory figures describe this session only and vary with tabs, cache and background work. The separate product tour uses edited captures and an opening still.
+
 ## Connect Notion
 
 Choose **Connect Notion** in the title bar. Create an internal connection, share a test page with it and paste the connection token. You can also sign in through a browser with your own OAuth app. Phoenix imports shared pages and tables in the background. Use the workspace name at the bottom left to switch, create an offline workspace, or connect another Notion workspace.
 
 **Read content** lets you import a page and edit your local copy. Enable **Update content** to send changes to existing content and **Insert content** to add pages, blocks and pasted images. Offline notebooks need no account.
 
-In a connected workspace, the pen button and Ctrl+N create a Notion page, even when blank. New subpages, duplicates and Markdown imports also go to Notion. Offline changes wait for reconnection. Switch to an offline workspace to keep new pages on your device. Public OAuth connections default to a private page. For internal connections, expand a shared page in **Settings → Notion sync** and choose **Use as parent** first. New pages inherit its sharing permissions. To upload an older local draft, open it and choose **Settings → Notion sync → Send to Notion**.
+In a connected workspace, the pen button and Ctrl+N queue a Notion page, even when blank. New subpages, duplicates and Markdown imports also go to Notion. Offline changes wait for reconnection. Switch to an offline workspace to keep new pages on your device. Public OAuth connections default to a private page. For internal connections, expand a shared page in **Settings → Notion sync** and choose **Use as parent** first. New pages inherit its sharing permissions. To upload an older local draft, open it and choose **Settings → Notion sync → Send to Notion**.
 
 Phoenix opens the saved page immediately and checks Notion in the background on open and when you return to the window. Supported edits sync automatically after a short typing pause. Expand a linked page in **Settings → Notion sync** to see its last successful check. [How sync works](SYNC.md) covers timing, offline use and conflict recovery.
 
@@ -48,12 +65,18 @@ Phoenix opens the saved page immediately and checks Notion in the background on 
 | --- | --- |
 | Pages | Download shared pages with responsive columns, adjustable covers, supported icons and images for offline use. Sync is on by default for new and clean linked pages. Older unsent changes stay paused for review. |
 | Automatic sync | Sync supported text, formatting, checkboxes, new blocks, titles, emoji icons, simple tables and existing row properties. Phoenix polls for remote changes and merges separate plain-text edits. Load, post and reply to shared page comments explicitly. Paste clipboard images in a page body to include them in sync. Live cursors and presence are unavailable. |
-| Databases | Switch between table, gallery, list, board, calendar, timeline and count summaries. Create local databases or browse saved Notion views. Preview dashboards, form status, location coordinates and supported numeric chart calculations. Advanced controls and form submission open in Notion. |
+| Databases | Explore Table, Gallery, List, Board, Calendar, Timeline, Chart and Map views. Create local databases or browse saved Notion views. Preview dashboards, form status, location coordinates and supported numeric chart calculations. Advanced controls and form submission open in Notion. |
 | Limits | No live collaboration, remote deletion, arbitrary reordering or database schema editing. Standalone calendar integration and chat are inactive. |
 
-Try sync on a disposable page first. The API integration has automated tests with simulated responses. Windows has been tested with live downloads. Live uploads and hands-on Mac testing are pending.
+Start with a disposable shared page. If both clients change the same passage incompatibly, Phoenix pauses sync for that page. **Keep draft & refresh** saves the local version separately before loading the remote page.
+
+**Why the pause?** Phoenix waits for about two seconds of typing inactivity to batch writes. Checks and uploads share [Notion’s API budget](https://developers.notion.com/reference/request-limits). Large pages, queued work and retries can extend the delay. The editor stays usable throughout.
+
+**Planned** · Faster checks for changed blocks and optional AI tools using your own provider key (BYOK). Neither has a release date.
 
 ## Storage and privacy
+
+Shared content goes directly between Phoenix and Notion’s API. For browser login the desktop app exchanges the authorization code directly with Notion using your own OAuth app and a localhost callback. The [optional broker example](tools/oauth_broker.py) can handle the login exchange for a separate deployment. Phoenix does not call it for login or workspace sync. Images may load from external HTTPS hosts. Update checks contact GitHub.
 
 The internal directory name stays `Nori` so existing workspaces still open.
 
@@ -62,12 +85,6 @@ The internal directory name stays `Nori` so existing workspaces still open.
 - **Linux** · `$XDG_DATA_HOME/Nori/workspace.json`, defaulting to `~/.local/share/Nori/workspace.json`
 
 Back up the whole Nori folder, including the workspace index, subfolders and images. Page content and the adjacent SQLite cache are readable on disk. Keep backups private. Credentials use the operating system credential store. Disconnecting keeps downloaded pages.
-
-## How the demo was recorded
-
-In the [continuous recording](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4), Notion 7.46.1 is on the left and Phoenix 0.1.7 is on the right. Both start on the same Links page. A script opens a separate test page in each client and types “Ping from Phoenix.” in Phoenix. Once it appears in Notion, the script types “Pong from Notion.” there and returns focus to Phoenix. Refocusing triggers a [background check](SYNC.md). The recording keeps the wait in both directions.
-
-The recorder captured both app windows on Windows 11 and placed the live Task Manager headings and two process rows below them. The app labels and timer were added during capture. The separate product tour uses edited app captures and a still from the opening of this session. Memory varies with open tabs, process lifetimes, cached pages and background work. Both apps were already running, so the recording measures neither startup time nor typical memory use.
 
 ## Build from source
 
@@ -85,6 +102,8 @@ cargo build --release --locked
 
 GPUI draws the editor and handles input. The app uses [window-local paint groups](vendor/gpui/src/window/paint_group.rs) for animated menus and [content zoom](vendor/gpui/src/window/content_zoom.rs) to keep text and pointer coordinates aligned. A [background writer](src/persistence.rs) coalesces pending saves across windows. [Math rendering](src/ui/equations.rs) and [syntax highlighting](src/code.rs) work offline.
 
-The editor, window management, input and persistence are written in Rust. The Windows renderer uses Direct3D 11. The project pins [GPUI](https://github.com/zed-industries/gpui) 0.3.0 with [local changes for menus, equations and zoom](GUIDE.md#gpui-source-and-popup-rendering). See the [code map](GUIDE.md#source) and [UI source notes](GUIDE.md#checking-the-ui-sources).
+On the main branch, Phoenix keeps the active editor and two recently used page editors warm. [Older tabs](src/residency.rs) restore their blocks from local storage. The Windows renderer uses Direct3D 11. The project pins [GPUI](https://github.com/zed-industries/gpui) 0.3.0 with [local changes for menus, equations and zoom](GUIDE.md#gpui-source-and-popup-rendering). See the [code map](GUIDE.md#source) and [UI source notes](GUIDE.md#checking-the-ui-sources).
 
-Notion Phoenix is an independent project. It is not affiliated with or endorsed by Notion Labs. See the bundled third-party licenses and notices.
+## License
+
+Notion Phoenix is licensed under [Apache-2.0](LICENSE). Third-party components and artwork retain their own licenses. See the bundled `LICENSE-*` and `NOTICE-*` files.

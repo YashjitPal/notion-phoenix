@@ -1513,6 +1513,7 @@ impl Nori {
                     None
                 };
                 pictures::render(
+                    &self.media,
                     &self.pictures,
                     b,
                     pic,
@@ -1909,6 +1910,13 @@ impl Nori {
 
 impl Render for Nori {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        image_cache(self.media.clone())
+            .size_full()
+            .child(self.content(w, cx))
+    }
+}
+impl Nori {
+    fn content(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Div {
         self.workspace.preferences.theme.apply(w.appearance());
         self.release_command(cx);
         if self.trash_preview().is_none() && !self.trash.document.blocks.is_empty() {

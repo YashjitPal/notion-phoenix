@@ -357,10 +357,11 @@ impl Page {
         if block.kind == Kind::Text && block.text.is_empty() && next == i + 1 {
             return i;
         }
+        let level = block.level;
         self.blocks.insert(
             next,
             Block {
-                level: block.level,
+                level,
                 ..Default::default()
             },
         );
@@ -417,7 +418,7 @@ mod tests {
     #[test]
     fn replacement_requires_a_childless_empty_text_block() {
         let mut page = Page {
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         };
         assert_eq!(page.command_slot(0), 0);

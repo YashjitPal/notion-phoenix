@@ -59,21 +59,36 @@ fn geometry(pic: &Picture, l: ImageLayout, max: f32, nested: bool) -> (f32, f32,
         l.align.unwrap_or(if nested { Left } else { Center }),
     )
 }
-fn photo(path: PathBuf, width: f32, height: f32, [x, y, r, b]: [f32; 4]) -> Div {
+// Inline pictures are normalized to still images at import. Decode only
+// visible rows, otherwise a long document would churn the cache every frame.
+fn photo(
+    media: &Entity<crate::residency::Media>,
+    path: PathBuf,
+    width: f32,
+    height: f32,
+    [x, y, r, b]: [f32; 4],
+) -> Div {
     let (sw, sh) = (width / (r - x), height / (b - y));
-    div()
-        .relative()
-        .w(px(width))
-        .h(px(height))
-        .overflow_hidden()
-        .child(
-            img(path)
-                .absolute()
-                .left(px(-sw * x))
-                .top(px(-sh * y))
-                .w(px(sw))
-                .h(px(sh)),
+    let cache = media.clone();
+    let source = gpui::Resource::Path(path.into());
+    div().w(px(width)).h(px(height)).overflow_hidden().child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, w, cx| {
+                if !bounds.intersects(&w.content_mask().bounds) {
+                    return;
+                }
+                if let Some(Ok(image)) = cache.update(cx, |media, cx| {
+                    gpui::ImageCache::load(media, &source, w, cx)
+                }) {
+                    let origin = bounds.origin - point(px(sw * x), px(sh * y));
+                    let rect = Bounds::new(origin, size(px(sw), px(sh)));
+                    let _ = w.paint_image(bounds, rect, Default::default(), image, 0, false);
+                }
+            },
         )
+        .size_full(),
+    )
 }
 fn smooth(old: f32, target: f32) -> f32 {
     if (target - old).abs() < 0.5 {
@@ -121,7 +136,7 @@ fn meter(
         .child(row().justify_end().min_w(px(30.)).child(format!("{}%",next.round().min(99.) as u8)))
 }
 
-fn glyph(action: &'static str) -> AnyElement {
+pub(super) fn glyph(action: &'static str) -> AnyElement {
     let d = match action {
         "Align" | "Center" => "M2 3h12M4 6.5h8M2 10h12M4 13.5h8",
         "Left" => "M2 3h12M2 6.5h8M2 10h12M2 13.5h8",
@@ -163,7 +178,7 @@ fn glyph(action: &'static str) -> AnyElement {
         .data(data.as_bytes())
         .into_any_element()
 }
-fn strip() -> Div {
+pub(super) fn strip() -> Div {
     row()
         .p(px(2.))
         .rounded(px(6.))
@@ -214,6 +229,7 @@ fn actions(
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn render(
+    media: &Entity<crate::residency::Media>,
     state: &State,
     b: &Block,
     pic: &Picture,
@@ -241,7 +257,7 @@ pub(super) fn render(
         .w(px(width))
         .h(px(height))
         .flex_none()
-        .child(photo(path, width, height, region(layout)))
+        .child(photo(media, path, width, height, region(layout)))
         .when(!preview, |el| {
             el.on_hover(cx.listener(move |s, over: &bool, _, cx| {
                 if *over {
@@ -750,7 +766,7 @@ impl Nori {
             .w(px(width))
             .h(px(height))
             .occlude()
-            .child(photo(path, width, height, FULL));
+            .child(photo(&self.media, path, width, height, FULL));
         for (a, b, c, d) in [
             (0., 0., 1., y),
             (0., bottom, 1., 1.),

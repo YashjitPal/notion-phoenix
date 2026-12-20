@@ -563,7 +563,8 @@ mod tests {
                 table: Some(Box::new(table)),
                 ..Default::default()
             },
-        ];
+        ]
+        .into();
         assert!(space.reminders_due(at - 120, at - 1).is_empty());
         assert_eq!(space.reminders_due(at - 1, at).len(), 2);
         assert!(space.reminders_due(at, at + 60).is_empty());

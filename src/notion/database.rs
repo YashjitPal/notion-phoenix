@@ -730,7 +730,8 @@ fn download(client: &mut impl Api, source: &str, prior: Option<&Index>) -> Resul
             kind: Kind::Table,
             table: Some(Box::new(table)),
             ..Default::default()
-        }],
+        }]
+        .into(),
         ..Default::default()
     };
     Ok((page, index))

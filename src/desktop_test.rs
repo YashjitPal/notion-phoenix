@@ -398,6 +398,7 @@ impl Sections {
                     | "upload"
                     | "showcase"
                     | "columns"
+                    | "residency"
                     | "edges"
                     | "block_actions"
                     | "discussions"
@@ -541,7 +542,7 @@ fn showcase_workspace() -> Workspace {
             Kind::Todo(false),
             "Double the radius and compare the two speeds",
         ),
-    ];
+    ].into();
     ws
 }
 
@@ -549,6 +550,54 @@ async fn exercise(cx: &mut AsyncApp, window: WindowHandle<Nori>, tests: Sections
     cx.background_executor()
         .timer(Duration::from_millis(420))
         .await;
+    if std::env::var("NORI_TEST_SECTION").as_deref() == Ok("residency") {
+        let (first, id, first_input, second_input) = window.update(cx, |s, w, cx| {
+            s.create(true, w, cx);
+            let first = s.active;
+            let id = s.id();
+            s.page_mut().blocks[0].text = "Keep this offline".into();
+            s.rebuild(w, cx);
+            s.save(cx);
+            let first_input = s.fields[1].downgrade();
+            s.scroll.set_offset(point(px(0.), px(-123.)));
+            s.create(true, w, cx);
+            let second_input = s.fields[1].clone();
+            s.create(true, w, cx);
+            s.create(true, w, cx);
+            (first, id, first_input, second_input)
+        })?;
+        // GPUI processes focus effects and releases entities at the end of
+        // the window update. Observe lifetime from the next transaction.
+        cx.background_executor()
+            .timer(Duration::from_millis(300))
+            .await;
+        return window.update(cx, |s, w, cx| -> Result<()> {
+            ensure!(
+                s.workspace.pages[id].blocks.cold(),
+                "fourth page should evict the first"
+            );
+            ensure!(
+                first_input.upgrade().is_none(),
+                "evicted text input is still live"
+            );
+            s.active = first + 1;
+            s.activate(w, cx);
+            ensure!(second_input == s.fields[1], "warm editor was rebuilt");
+            s.active = first;
+            s.activate(w, cx);
+            ensure!(s.scroll.offset().y == px(-123.));
+            ensure!(s.page().blocks[0].text == "Keep this offline");
+            s.history_step(false, w, cx);
+            ensure!(s.page().blocks[0].text.is_empty());
+            s.history_step(true, w, cx);
+            ensure!(s.page().blocks[0].text == "Keep this offline");
+            let closed = s.tabs[first + 1].id;
+            s.close_tab(first + 1, w, cx);
+            ensure!(s.workspace.pages[closed].blocks.cold());
+            ensure!(s.workspace.pages[s.tabs[first].id].blocks[0].text == "Keep this offline");
+            Ok(())
+        })?;
+    }
     if std::env::var("NORI_TEST_SECTION").as_deref() == Ok("columns") {
         return exercise_columns(cx, window).await;
     }
@@ -1471,7 +1520,7 @@ async fn exercise_outliner(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Res
             s.workspace.pages.push(Page {
                 title: format!("Fixture {i:02}"),
                 edited: Some(4_000_000_000 + i),
-                blocks: vec![Block::default()],
+                blocks: vec![Block::default()].into(),
                 ..Default::default()
             });
         }
@@ -3501,7 +3550,8 @@ async fn exercise_block_actions(cx: &mut AsyncApp, window: WindowHandle<Nori>) -
                 text: "Open original".into(),
                 ..Default::default()
             },
-        ];
+        ]
+        .into();
         let id = p.blocks[1].key;
         p.blocks[2]
             .marks
@@ -4246,7 +4296,8 @@ async fn exercise_slash(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Result
                 text: "next".into(),
                 ..Default::default()
             },
-        ];
+        ]
+        .into();
         s.rebuild(w, cx);
         s.fields[1].update(cx, |f, cx| f.select(start..end, w, cx));
         s.save(cx);
@@ -5247,7 +5298,7 @@ async fn exercise_quote(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Result
     let original = window.update(cx, |s, w, cx| {
         s.create(false, w, cx);
         s.workspace.large_quotes = false;
-        s.page_mut().blocks = vec![Block::default(), Block::default(), Block::default()];
+        s.page_mut().blocks = vec![Block::default(), Block::default(), Block::default()].into();
         s.rebuild(w, cx);
         s.focus_field(1, 0, w, cx);
         s.save(cx);
@@ -5651,7 +5702,7 @@ async fn exercise_callout(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Resu
         s.create(false, w, cx);
         s.workspace.callout_defaults = Default::default();
         s.page_mut().icon = "\u{1f34e}".into();
-        s.page_mut().blocks = vec![Block::default(), Block::default()];
+        s.page_mut().blocks = vec![Block::default(), Block::default()].into();
         s.rebuild(w, cx);
         s.focus_field(1, 0, w, cx);
         s.save(cx);
@@ -7652,7 +7703,7 @@ async fn exercise_advanced(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Res
             blocks[i].kind = kind;
             blocks[i].text = text.into();
         }
-        s.page_mut().blocks = blocks;
+        s.page_mut().blocks = blocks.into();
         s.rebuild(w, cx);
         s.save(cx);
         s.focus_field(1, 0, w, cx);
@@ -7768,7 +7819,7 @@ async fn exercise_inline(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Resul
             ..Default::default()
         };
         first.marks.toggle(0..start, Format::Bold);
-        s.page_mut().blocks = vec![first, Block::default()];
+        s.page_mut().blocks = vec![first, Block::default()].into();
         s.rebuild(w, cx);
         s.focus_field(1, start, w, cx);
         s.save(cx);
@@ -7891,7 +7942,7 @@ async fn exercise_mentions(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Res
         for i in 0..7 {
             s.workspace.pages.push(Page {
                 title: format!("Zephyr {i}"),
-                blocks: vec![Block::default()],
+                blocks: vec![Block::default()].into(),
                 ..Default::default()
             });
         }
@@ -7899,7 +7950,7 @@ async fn exercise_mentions(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Res
         blocks[6].kind = Kind::Heading;
         blocks[6].text = "Flux heading".into();
         let key = blocks[6].key;
-        s.page_mut().blocks = blocks;
+        s.page_mut().blocks = blocks.into();
         s.rebuild(w, cx);
         s.focus_field(1, 0, w, cx);
         s.save(cx);
@@ -8274,7 +8325,8 @@ async fn exercise_hover(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Result
                 text: "Body text".into(),
                 ..Default::default()
             },
-        ];
+        ]
+        .into();
         let heading = s.page().blocks[0].key;
         s.save(cx);
         s.create(false, w, cx);
@@ -8296,7 +8348,7 @@ async fn exercise_hover(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Result
         };
         link.marks.apply(8..16, |m| m.link = Some(URL.into()));
         link.marks.apply(12..16, |m| m.bold = true);
-        s.page_mut().blocks = vec![link, page, Block::default()];
+        s.page_mut().blocks = vec![link, page, Block::default()].into();
         s.rebuild(w, cx);
         s.focus_field(3, 0, w, cx);
         s.save(cx);
@@ -8521,7 +8573,8 @@ async fn exercise_hover(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Result
                 ..Default::default()
             },
             Block::default(),
-        ];
+        ]
+        .into();
         s.rebuild(w, cx);
         s.focus_field(2, 0, w, cx);
         s.save(cx);
@@ -8581,7 +8634,8 @@ async fn exercise_backlinks(cx: &mut AsyncApp, window: WindowHandle<Nori>) -> Re
                         target: Some(dest),
                         ..Default::default()
                     },
-                ],
+                ]
+                .into(),
                 ..Default::default()
             });
         }
@@ -8710,7 +8764,7 @@ fn column_fixture() -> Workspace {
         text: "After columns".into(),
         ..Default::default()
     });
-    ws.pages[0].blocks = blocks;
+    ws.pages[0].blocks = blocks.into();
     ws.tabs = vec![0];
     ws.active_tab = Some(0);
     ws

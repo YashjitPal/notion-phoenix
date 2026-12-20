@@ -13,26 +13,15 @@ impl Workspace {
         if !self.live(id) {
             return Vec::new();
         }
-        let url = format!("nori://local/page/{id}");
         let mut pages: Vec<_> = self
             .pages
             .iter()
             .enumerate()
             .filter(|(_, p)| !p.trashed)
             .filter_map(|(page, p)| {
-                let block = p.blocks.iter().find(|b| {
-                    (b.kind == Kind::PageLink && b.target == Some(id))
-                        || b.marks.references_page(id, &url)
-                        || b.table.as_ref().is_some_and(|t| {
-                            t.rows
-                                .iter()
-                                .flatten()
-                                .any(|cell| cell.marks.references_page(id, &url))
-                        })
-                })?;
                 Some(Source {
                     page,
-                    block: block.key,
+                    block: p.blocks.backlink(id)?,
                 })
             })
             .collect();
@@ -325,7 +314,7 @@ mod tests {
                 target: Target::Page(id),
             }))
         });
-        space.pages[a].blocks = vec![Block::default(), page_link, mention];
+        space.pages[a].blocks = vec![Block::default(), page_link, mention].into();
         space.pages[a].edited = Some(20);
         let mut table = Table::default();
         let cell = &mut table.rows[0][1];
@@ -336,7 +325,8 @@ mod tests {
             kind: Kind::Table,
             table: Some(Box::new(table)),
             ..Default::default()
-        }];
+        }]
+        .into();
         space.pages[b].edited = Some(45);
         space.pages[c].blocks[0].text = format!("nori://local/page/{id}");
         assert_eq!(

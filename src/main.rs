@@ -2,6 +2,7 @@
 
 mod background;
 mod block;
+mod blocks;
 mod clipboard;
 mod code;
 #[cfg(all(test, target_os = "windows"))]
@@ -22,6 +23,7 @@ mod page_menu;
 mod pages;
 mod persistence;
 mod reference;
+mod residency;
 mod rich_text;
 mod search;
 mod selection;
@@ -249,6 +251,8 @@ struct Nori {
     active: usize,
     popup: Option<Popup>,
     focus: FocusHandle,
+    views: residency::Views,
+    media: Entity<residency::Media>,
     fields: Vec<Entity<TextInput>>,
     pictures: ui::pictures::State,
     tables: table::Tables,
@@ -542,6 +546,8 @@ impl Nori {
             library: ui::Library::new(window, cx),
             app_menu: Default::default(),
             focus,
+            views: Default::default(),
+            media: residency::Media::new(cx),
             fields: Vec::new(),
             pictures: Default::default(),
             tables: Default::default(),
@@ -569,6 +575,7 @@ impl Nori {
             .filter(|l| l.dirty(&this.workspace.pages[id]))
             .map(|_| id);
         this.rebuild(window, cx);
+        this.restore_open_tabs(cx);
         this
     }
 
@@ -593,6 +600,7 @@ impl Nori {
             .filter(|l| l.dirty(&self.workspace.pages[page]))
             .map(|_| page);
         self.record_change(cx);
+        self.prune_views(cx);
         if self.primary {
             self.workspace.tabs = self.tabs.iter().map(|t| t.id).collect();
             self.workspace.active_tab = Some(self.active);
@@ -625,6 +633,15 @@ impl Nori {
     }
 
     fn rebuild(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.build_editor(None, w, cx);
+    }
+    fn build_editor(
+        &mut self,
+        cached: Option<residency::View>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.views.current = Some(self.id());
         self.hover = Default::default();
         if matches!(self.popup, Some(Popup::DateMention | Popup::Mention(_))) {
             self.popup = None;
@@ -640,43 +657,48 @@ impl Nori {
         self.editor_state.link_field = None;
         self.equation.field = None;
         self.editor_state.callouts.clear();
-        self.tables = table::Tables::new(self.page(), w, cx);
-        let p = self.page();
-        self.fields = std::iter::once(p.title.clone())
-            .chain(p.blocks.iter().map(|b| b.text.clone()))
-            .enumerate()
-            .map(|(i, text)| {
-                let hint = if i == 0 {
-                    "New page"
-                } else if p.blocks[i - 1].kind == Kind::Callout {
-                    reference::CALLOUT_HINT
-                } else if p.blocks[i - 1].kind == Kind::Quote {
-                    reference::QUOTE_HINT
-                } else if matches!(p.blocks[i - 1].kind, Kind::Todo(_)) {
-                    reference::TODO_HINT
-                } else {
-                    "Type '/' for commands"
-                };
-                let input = cx.new(|cx| {
-                    let mut input = TextInput::new(text, hint, i == 0, cx);
-                    if i > 0 {
-                        input.marks = p.blocks[i - 1].marks.clone();
-                        input.code = p.blocks[i - 1].code.clone();
-                        if input.code.is_some() {
-                            input.placeholder(" ")
+        if let Some(view) = cached {
+            self.tables = view.tables;
+            self.fields = view.fields;
+        } else {
+            self.tables = table::Tables::new(self.page(), w, cx);
+            let p = self.page();
+            self.fields = std::iter::once(p.title.clone())
+                .chain(p.blocks.iter().map(|b| b.text.clone()))
+                .enumerate()
+                .map(|(i, text)| {
+                    let hint = if i == 0 {
+                        "New page"
+                    } else if p.blocks[i - 1].kind == Kind::Callout {
+                        reference::CALLOUT_HINT
+                    } else if p.blocks[i - 1].kind == Kind::Quote {
+                        reference::QUOTE_HINT
+                    } else if matches!(p.blocks[i - 1].kind, Kind::Todo(_)) {
+                        reference::TODO_HINT
+                    } else {
+                        "Type '/' for commands"
+                    };
+                    let input = cx.new(|cx| {
+                        let mut input = TextInput::new(text, hint, i == 0, cx);
+                        if i > 0 {
+                            input.marks = p.blocks[i - 1].marks.clone();
+                            input.code = p.blocks[i - 1].code.clone();
+                            if input.code.is_some() {
+                                input.placeholder(" ")
+                            }
                         }
-                    }
+                        input
+                    });
+                    cx.subscribe_in(&input, w, move |this, input, event, w, cx| {
+                        if this.fields.get(i) == Some(input) {
+                            this.edit(i, event, w, cx);
+                        }
+                    })
+                    .detach();
                     input
-                });
-                cx.subscribe_in(&input, w, move |this, input, event, w, cx| {
-                    if this.fields.get(i) == Some(input) {
-                        this.edit(i, event, w, cx);
-                    }
                 })
-                .detach();
-                input
-            })
-            .collect();
+                .collect();
+        }
         self.refresh_threads(cx);
         if self.editor_state.find.open {
             self.find_matches(cx);
@@ -1072,16 +1094,16 @@ impl Nori {
             .update(cx, |q, cx| q.set(String::new(), w, cx));
         self.replace_query
             .update(cx, |q, cx| q.set(String::new(), w, cx));
-        self.scroll = ScrollHandle::new();
+        let (cached, restored) = self.switch_view(cx);
         self.outline = Default::default();
         self.tab_scroll.scroll_to_item(self.active);
         if self.library_view().is_none() {
             self.workspace.visit(self.id());
         }
         self.library.reset(w, cx);
-        self.rebuild(w, cx);
+        self.build_editor(cached, w, cx);
         self.save(cx);
-        self.follow_page(w, cx);
+        self.follow_cached_page(restored, w, cx);
     }
     fn open(&mut self, id: usize, new_tab: bool, w: &mut Window, cx: &mut Context<Self>) {
         if !self.workspace.live(id) {
@@ -1132,7 +1154,7 @@ impl Nori {
         let id = self.workspace.pages.len();
         self.workspace.pages.push(Page {
             created: Some(crate::workspace::now()),
-            blocks: vec![Block::default()],
+            blocks: vec![Block::default()].into(),
             ..Default::default()
         });
         if let Some(bot) = Self::workspace_bot(cx) {
