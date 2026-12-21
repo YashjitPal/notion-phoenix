@@ -36,7 +36,7 @@ Open a cached page on a train, keep writing through a dead zone, then let Phoeni
 
 ## How the demo was recorded
 
-[![One continuous take. Phoenix sends a line to Notion, then receives the reply. Task Manager is visible below both windows.](assets/sync-demo.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)
+[![One continuous take. Phoenix sends a line to Notion, then receives the reply.](assets/sync-demo.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)
 
 **[Watch the full-resolution recording · 26s](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4)**
 
@@ -47,7 +47,7 @@ Notion 7.46.1 is on the left and Phoenix 0.1.7 is on the right. Both start on **
 | Phoenix → Notion | The script types “Ping from Phoenix.” on the right. The line appears in Notion on the left. |
 | Notion → Phoenix | The script types “Pong from Notion.” on the left, then returns focus to Phoenix. A [background check](SYNC.md) brings the reply across. |
 
-Both waits are included in the recording. The Windows 11 capture places two live Task Manager rows below the app windows. Labels and a timer were added during capture. Both apps were already running. The memory figures describe this session only and vary with tabs, cache and background work. The separate product tour uses edited captures and an opening still.
+The 26-second recording runs at the original speed, including both waits. We cropped both windows to the page area and added captions and a timer. The apps had different numbers of tabs open, so we left out the memory comparison. The 28-second tour includes a short excerpt of the reply.
 
 ## Connect Notion
 
