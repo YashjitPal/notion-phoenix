@@ -1,9 +1,8 @@
 <div align="center">
-  <img src="assets/phoenix.png" width="72" alt="">
-  <h1>Notion Phoenix</h1>
+  <h1><img src="assets/phoenix-96.png" width="44" alt=""> Notion Phoenix</h1>
   <p>A native editor for your Notion pages and offline notebooks, built with Rust and GPUI.</p>
   <p><strong>Unofficial client, not affiliated with Notion Labs.</strong></p>
-  <p><a href="#choose-your-desktop"><strong>Download for desktop</strong></a> · <a href="#how-the-demo-was-recorded">Watch two-way sync</a> · <a href="GUIDE.md">User guide</a> · <a href="#build-from-source">Build from source</a></p>
+  <p><a href="#choose-your-desktop"><strong>Download for Windows, macOS or Linux</strong></a> · <a href="https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Sync.mp4">Watch two-way sync</a> · <a href="GUIDE.md">User guide</a> · <a href="#build-from-source">Build from source</a></p>
 </div>
 
 [![Preview of Phoenix opening Links and editing a page. Select to download the full tour.](assets/tour.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Landscape.mp4)
