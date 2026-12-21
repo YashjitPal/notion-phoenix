@@ -18,6 +18,9 @@ pub(super) trait Api {
     fn picture(&mut self, _value: &Value) -> Option<super::media::Picture> {
         None
     }
+    fn page_icon(&mut self, value: &Value) -> Option<super::media::Picture> {
+        self.picture(value)
+    }
     fn cover(&mut self, value: &Value) -> Option<super::media::Picture> {
         self.picture(value)
     }
@@ -244,6 +247,13 @@ impl Api for Notion {
             return None;
         }
         self.media.as_mut()?.picture(value)
+    }
+    fn page_icon(&mut self, value: &Value) -> Option<super::media::Picture> {
+        if self.check_interrupt().is_err() {
+            self.media.as_mut()?.missing += 1;
+            return None;
+        }
+        self.media.as_mut()?.page_icon(value)
     }
     fn cover(&mut self, value: &Value) -> Option<super::media::Picture> {
         if self.check_interrupt().is_err() {

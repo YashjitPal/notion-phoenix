@@ -378,7 +378,10 @@ fn paste_image_upload_roundtrip() -> Result<()> {
     assert!(ws.pages[i].blocks[1].image.is_some());
     assert_eq!(ws.pages[i].blocks[1].text, "An image caption");
     assert_eq!(ws.pages[i].blocks[1].image_layout.unwrap().width, Some(84.));
-    ws.pages[i].blocks[1].image_layout.as_mut().unwrap().crop = Some([0., 0., 0.6, 0.75]);
+    let layout = ws.pages[i].blocks[1].image_layout.as_mut().unwrap();
+    layout.crop = Some([0., 0., 0.6, 0.75]);
+    layout.width = Some(144.);
+    layout.align = Some(crate::workspace::Alignment::Right);
     assert!(!ws.notion[&i].dirty(&ws.pages[i]));
     let sent = tree.calls.len();
     tree.run(&mut ws, Mode::Auto)?;
@@ -387,10 +390,10 @@ fn paste_image_upload_roundtrip() -> Result<()> {
     tree.run(&mut ws, Mode::Auto)?;
     assert_eq!(tree.calls.len(), sent + 1);
     assert_eq!(ws.pages[i].blocks[1].text, "Edited caption");
-    assert_eq!(
-        ws.pages[i].blocks[1].image_layout.unwrap().crop,
-        Some([0., 0., 0.6, 0.75])
-    );
+    let layout = ws.pages[i].blocks[1].image_layout.unwrap();
+    assert_eq!(layout.width, Some(144.));
+    assert!(layout.align == Some(crate::workspace::Alignment::Right));
+    assert_eq!(layout.crop, Some([0., 0., 0.6, 0.75]));
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }

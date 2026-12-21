@@ -48,7 +48,16 @@ pub fn page_symbol(symbol: &str, size: f32) -> Div {
     } else if let Some(name) = symbol.strip_prefix("icon:") {
         slot.child(crate::ui::tab_icons::glyph(name, size))
     } else if let Some(path) = crate::emoji::local_path(symbol) {
-        slot.child(img(path).size_full().object_fit(ObjectFit::Contain))
+        // GPUI retains frame index and timing only for images with an element ID.
+        let animated = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"));
+        let icon = img(path).size_full().object_fit(ObjectFit::Contain);
+        if animated {
+            slot.child(icon.id(("animated-icon", size.to_bits() as usize)))
+        } else {
+            slot.child(icon)
+        }
     } else if let Some(glyph) = crate::emoji::glyph(symbol) {
         slot.child(glyph)
     } else {

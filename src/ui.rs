@@ -35,6 +35,7 @@ mod popup;
 pub(crate) use actions::PageActions;
 use popup::Origin;
 pub(crate) use popup::PopupLayer;
+mod attachments;
 mod blocks;
 mod callout;
 mod columns;
@@ -959,10 +960,26 @@ impl Nori {
             if insertion.is_some_and(|(_, target, _)| target == i) {
                 target_insets = (indent - selectable_inset(b.kind), layout.right);
             }
+            let menu_target = preview.is_none()
+                && matches!(self.popup,Some(Popup::Block(f)|Popup::BlockSub(f,_)|Popup::Turn(f)) if f==i+1);
             let active = !p.locked
                 && !cx.has_active_drag()
                 && (self.editor_state.gutter_hover == Some(i) && self.popup.is_none()
-                    || matches!(self.popup,Some(Popup::Block(f)|Popup::BlockSub(f,_)|Popup::Turn(f)) if f==i+1));
+                    || menu_target);
+            // The menu owns focus. Paint its target above opaque images and cards
+            // without changing the editor's selection or intercepting pointer input.
+            let selected = menu_target || self.editor_state.halo == Some(b.key);
+            let tint = || {
+                div()
+                    .absolute()
+                    .left(px(gutter_width - BLOCK_PAD_X))
+                    .right(px(-BLOCK_PAD_X))
+                    .top_0()
+                    .bottom_0()
+                    .rounded(px(GRIP_RADIUS))
+                    .bg(rgba(SELECTION))
+            };
+            let foreground = b.media_kind().is_some();
             let amount = self
                 .editor_state
                 .gutter_fades
@@ -1006,18 +1023,7 @@ impl Nori {
                             .bg(rgb(tint)),
                     )
                 })
-                .when(self.editor_state.halo == Some(b.key), |el| {
-                    el.child(
-                        div()
-                            .absolute()
-                            .left(px(gutter_width - BLOCK_PAD_X))
-                            .right(px(-BLOCK_PAD_X))
-                            .top_0()
-                            .bottom_0()
-                            .rounded(px(GRIP_RADIUS))
-                            .bg(rgba(SELECTION)),
-                    )
-                })
+                .when(selected && !foreground, |el| el.child(tint()))
                 .children(icons)
                 .when_some(
                     insertion.filter(|(at, _, _)| *at == i),
@@ -1140,7 +1146,11 @@ impl Nori {
                 continue;
             }
             if let Some(card) = columns::card(&self.workspace, id, i, b, cx) {
-                body = body.child(block.child(card));
+                body = body.child(
+                    block
+                        .child(card)
+                        .when(selected && foreground, |el| el.child(tint())),
+                );
                 continue;
             }
             match b.kind {
@@ -1504,7 +1514,7 @@ impl Nori {
                             .workspace
                             .notion
                             .get(&id)
-                            .is_some_and(|l| l.automatic && l.image_url(b.key).is_none()));
+                            .is_some_and(|l| l.automatic && l.block_url(b.key).is_none()));
                 let warning = if self.sync.offline_retry {
                     Some("Offline · queued")
                 } else if self.sync.paused.contains_key(&id) {
@@ -1522,7 +1532,7 @@ impl Nori {
                     plan.widths[i] - indent - layout.right,
                     b.level > 0 || plan.base[i] > 0,
                     p.locked,
-                    preview.is_some(),
+                    preview.is_some() || menu_target,
                     content,
                     uploads.get(&b.key),
                     queued,
@@ -1536,7 +1546,9 @@ impl Nori {
             let block = if b.kind.is_frame() {
                 block.child(callout::content(p, i, content))
             } else {
-                block.child(content)
+                block
+                    .child(content)
+                    .when(selected && foreground, |el| el.child(tint()))
             };
             body = if empty {
                 let prompt_height = font_size * 1.5 + 2. * CAPTION_BLOCK_PAD_Y;

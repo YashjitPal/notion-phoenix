@@ -72,6 +72,12 @@ Background search is on by default. Turn it off under **Settings → Preferences
 
 Use **Ctrl+V** or **Cmd+V** in a page body to paste a clipboard image. Phoenix saves a static PNG in the workspace media folder and keeps a paragraph after it. On linked pages with automatic uploads enabled, new pasted images use Notion's file upload API and require insert access. File size limits apply. Images from the icon and cover pickers stay local.
 
+Click the six-dot handle beside an image to view the original, copy or download it, add a caption, align it or crop it. The blue highlight shows which block the menu controls. On offline pages you can also replace the image. Width, crop and alignment stay in Phoenix. Editing a supported caption on a linked page can sync to Notion.
+
+The same handle on a PDF, video, audio clip or file offers actions for its source. External links can open in a browser or be copied. Downloads use HTTPS, are limited to 512 MiB and require a new file name. For files hosted by Notion, download from the connected main window after sync finishes. Phoenix requests a fresh temporary URL when you choose Download.
+
+Imported GIF, animated WebP and APNG page icons play while the window is active and motion is enabled. Phoenix caches a GIF up to 160 pixels wide or tall. Large animations (over 240 frames or the decode budget) display as a still. Existing icons refresh on the next full page download. The old PNG remains available if the download fails.
+
 ### Offline databases
 
 On a local page, use **/database** or **/gallery** for Name, URL and Tags. **/board view**, **/list view**, **/calendar view**, **/timeline view** and **/chart view** start with Name, Date and Status. Edit rows in Table, use YYYY-MM-DD for dates and switch layouts in the toolbar. Use **/map view** to plot coordinates offline. In Table, enter a pair such as `48.86, 2.35` in the Place column. Local grids stay in Phoenix.

@@ -148,6 +148,36 @@ pub struct Page {
 }
 
 impl Block {
+    // Both captions and imported attachment cards use Kind::Text.
+    pub(crate) fn media_kind(&self) -> Option<&str> {
+        if self.image.is_some() {
+            return Some("image");
+        }
+        if let Some(crate::notion::Presentation::Card { kind, .. }) = &self.presentation
+            && matches!(
+                kind.as_str(),
+                "image"
+                    | "video"
+                    | "audio"
+                    | "file"
+                    | "pdf"
+                    | "embed"
+                    | "bookmark"
+                    | "link_preview"
+            )
+        {
+            return Some(kind);
+        }
+        None
+    }
+
+    pub(crate) fn card_href(&self) -> Option<String> {
+        self.marks
+            .link_at(0)
+            .map(|(_, link)| link)
+            .filter(|s| crate::editor::valid_link(s))
+    }
+
     pub fn structural(&self) -> bool {
         self.kind == Kind::Text
             && self.text.is_empty()

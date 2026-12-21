@@ -210,6 +210,9 @@ impl Block {
 
 impl Page {
     pub fn set_block_color(&mut self, index: usize, color: Color, repeat: bool) {
+        if self.blocks[index].media_kind().is_some() {
+            return;
+        }
         if repeat {
             let old = &mut self.blocks[index].color;
             *old = if *old == Some(color) {
@@ -267,7 +270,7 @@ impl Nori {
                 .page()
                 .blocks
                 .get(field - 1)
-                .is_none_or(|b| !colorable(b.kind))
+                .is_none_or(|b| !colorable(b.kind) || b.media_kind().is_some())
         {
             return;
         }

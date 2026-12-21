@@ -26,6 +26,7 @@ pub(super) fn workspace_image(prefs: &Preferences, slot: f32, large: bool) -> Di
     if let Some(path) = emoji::local_path(&prefs.icon) {
         return row().size(px(slot)).justify_center().flex_shrink_0().child(
             img(path)
+                .id(("workspace-picture", slot.to_bits() as usize))
                 .size(px(slot))
                 .object_fit(ObjectFit::Cover)
                 .rounded(px(slot * 0.2)),

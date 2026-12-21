@@ -61,7 +61,7 @@ impl StoredToken {
         let raw = self.icon.as_deref()?;
         if raw.starts_with("https://") {
             let v = serde_json::json!({"type":"external","external":{"url":raw}});
-            return media::Store::new(file).picture(&v).map(|p| p.path);
+            return media::Store::new(file).page_icon(&v).map(|p| p.path);
         }
         (raw.chars().count() <= 16
             && raw.chars().any(|c| !c.is_ascii())

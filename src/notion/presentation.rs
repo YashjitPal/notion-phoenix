@@ -43,7 +43,7 @@ pub(super) fn describe(kind: &str, remote: &str, data: &Value) -> Option<Present
             Some(Mention(api::id(id).ok()?))
         }
         "button" | "child_page" | "child_database" | "link_to_page" | "bookmark" | "file"
-        | "link_preview" | "video" | "embed" | "pdf" | "audio" | "unsupported" => {
+        | "link_preview" | "image" | "video" | "embed" | "pdf" | "audio" | "unsupported" => {
             let name = if kind == "unsupported" {
                 data["block_type"].as_str().unwrap_or("unsupported")
             } else {
@@ -101,7 +101,8 @@ impl Workspace {
                 let Some(b) = by_key.get_mut(&key) else {
                     continue;
                 };
-                if b.presentation.is_some()
+                if b.image.is_some()
+                    || b.presentation.is_some()
                     || b.kind != row.block.kind
                     || b.text != row.block.text
                     || b.marks != row.block.marks

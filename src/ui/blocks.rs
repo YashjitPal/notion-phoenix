@@ -224,7 +224,12 @@ impl Nori {
         if matches!(self.popup, Some(Popup::Block(_) | Popup::BlockSub(..))) {
             let q = self.action_query.read(cx).content.trim();
             let block = &self.page().blocks[field - 1];
-            let mut options = block_actions(block.kind);
+            let mut options = if block.media_kind().is_some() {
+                let link = self.workspace.notion.get(&self.id());
+                attachments::options(block, link.is_some())
+            } else {
+                block_actions(block.kind)
+            };
             if block.kind == Kind::Callout
                 && block.callout_symbol().is_empty()
                 && let Some(entry) = options.iter_mut().find(|name| **name == CALLOUT_EDIT)
@@ -232,12 +237,14 @@ impl Nori {
                 *entry = CALLOUT_ADD;
             }
             if !q.is_empty() {
-                let (up, down) = self.page().sibling_moves(field - 1);
-                if up {
-                    options.push("Move up");
-                }
-                if down {
-                    options.push("Move down");
+                if options.contains(&BLOCK_MOVE) {
+                    let (up, down) = self.page().sibling_moves(field - 1);
+                    if up {
+                        options.push("Move up");
+                    }
+                    if down {
+                        options.push("Move down");
+                    }
                 }
                 let q = q.strip_prefix('/').unwrap_or(q).to_lowercase();
                 if !q.is_empty() {
@@ -277,7 +284,7 @@ impl Nori {
             return vec![];
         };
         let q = self.slash.query.to_lowercase();
-        let colors = !self.slash.add() && colorable(block.kind);
+        let colors = !self.slash.add() && colorable(block.kind) && block.media_kind().is_none();
         let definitions = BASIC_BLOCKS
             .iter()
             .chain(ADVANCED_BLOCKS)
@@ -626,6 +633,12 @@ impl Nori {
             let key = self.page().blocks[i].key;
             let bounds = self.block_item_bounds(field, name, cx);
             self.pick_callout_icon(key, bounds, true, w, cx);
+            return;
+        }
+        if !slash
+            && self.page().blocks[i].media_kind().is_some()
+            && self.attachment_action(i, name, w, cx)
+        {
             return;
         }
         if name == BLOCK_LINK {
@@ -1093,6 +1106,15 @@ impl Nori {
             panel = panel.child(
                 item.when(i == self.selected, |el| el.bg(rgb(HOVER)))
                     .when_some(glyph, |el, glyph| el.child(icon(glyph, 20.)))
+                    .when(glyph.is_none() && attachments::has_glyph(name), |el| {
+                        el.child(
+                            div()
+                                .flex()
+                                .w(px(20.))
+                                .justify_center()
+                                .child(pictures::glyph(name)),
+                        )
+                    })
                     .child(name)
                     .when(slash, |el| {
                         el.when_some(COMMAND_TIPS.iter().find(|tip| tip.0 == name), |el, tip| {

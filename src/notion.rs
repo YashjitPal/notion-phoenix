@@ -243,7 +243,7 @@ fn retain_local(block: &mut Block, prior: &Block) {
 }
 
 impl Link {
-    pub(crate) fn image_url(&self, key: BlockId) -> Option<String> {
+    pub(crate) fn block_url(&self, key: BlockId) -> Option<String> {
         let (id, _) = self.keys.iter().find(|(_, k)| **k == key)?;
         Some(format!(
             "https://www.notion.so/{}#{}",
@@ -464,7 +464,7 @@ fn descend(
         let cells = tables::inspect(table.as_deref(), seen)?;
         let (mut block, writable) = blocks::decode(&value, level, table)?;
         if kind == "callout" {
-            block.callout_icon = Some(media::icon(api, &value["callout"]["icon"]));
+            block.callout_icon = Some(media::callout_icon(api, &value["callout"]["icon"]));
         }
         if kind == "image" {
             block.image = api.picture(&value["image"]);
@@ -477,7 +477,9 @@ fn descend(
             kind.as_str(),
             "child_database" | "child_page" | "table" | "link_to_page"
         ) && (blocks::can_parent(&block) || block.kind.is_heading());
-        block.presentation = presentation::describe(&kind, &remote, &value[&kind]);
+        if block.image.is_none() {
+            block.presentation = presentation::describe(&kind, &remote, &value[&kind]);
+        }
         let version = block_version(&kind, &value[&kind]);
         out.push(Row {
             remote: remote.clone(),

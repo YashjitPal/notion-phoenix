@@ -173,11 +173,7 @@ pub(super) fn card(
         return None;
     };
     let page = ws.notion.get(&id);
-    let href = b
-        .marks
-        .link_at(0)
-        .map(|(_, link)| link)
-        .filter(|s| crate::editor::valid_link(s));
+    let href = b.card_href();
     let subpage = matches!(
         kind.as_str(),
         "child_page" | "link_to_page" | "child_database"

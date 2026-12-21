@@ -33,6 +33,9 @@ pub(crate) struct State {
 }
 #[cfg(test)]
 impl State {
+    pub(crate) fn alignment_visible(&self) -> bool {
+        matches!(self.panel, Some((_, Panel::Align, _)))
+    }
     pub(crate) fn menu_visible(&self) -> bool {
         matches!(self.panel, Some((_, Panel::More, _)))
     }
@@ -143,6 +146,8 @@ pub(super) fn glyph(action: &'static str) -> AnyElement {
         "Right" => "M2 3h12M6 6.5h8M2 10h12M6 13.5h8",
         "Crop" => "M4 1v11h11M1 4h11v11",
         "Caption" => "M2 2.5h12V10H2zM4 13.5h8",
+        "View original" | "Open in Notion" => "M4 12 12 4M4 4h8v8",
+        "Replace" => "M2 5h12l-3-3M14 11H2l3 3",
         "Expand" => "M9.5 2H14v4.5M14 2 9 7M6.5 14H2V9.5M2 14l5-5",
         "Download" => "M8 1.5V10m-3.5-3.5L8 10l3.5-3.5M2 10v3.5h12V10",
         "Close" => "M3 3l10 10M3 13L13 3",
@@ -155,7 +160,7 @@ pub(super) fn glyph(action: &'static str) -> AnyElement {
         _ => {
             return icon(
                 match action {
-                    "Copy link to block" => "link",
+                    "Copy link to block" | "Copy source URL" => "link",
                     "Delete" => "trash",
                     "Duplicate" => "duplicate",
                     "Show in folder" => "page-import",
@@ -445,6 +450,61 @@ impl Nori {
         cx.notify();
         true
     }
+    fn replace_picture(&mut self, key: BlockId, w: &mut Window, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Replace image".into()),
+        });
+        let file = self.file.clone();
+        let page = self.id();
+        cx.spawn_in(w, async move |weak, cx| {
+            let Ok(Ok(Some(paths))) = picker.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let workspace = file.clone();
+            let pic = cx
+                .background_spawn(async move {
+                    use std::io::Read;
+                    let mut data = Vec::new();
+                    std::fs::File::open(path)
+                        .ok()?
+                        .take(96 * 1024 * 1024 + 1)
+                        .read_to_end(&mut data)
+                        .ok()?;
+                    crate::notion::media::paste(&workspace, &data).ok()
+                })
+                .await;
+            let _ = weak.update(cx, |s, cx| {
+                if s.file != file
+                    || s.id() != page
+                    || s.page().locked
+                    || s.workspace.notion.contains_key(&page)
+                {
+                    return;
+                }
+                if let Some(i) = s.image_index(key) {
+                    if let Some(image) = pic {
+                        let block = &mut s.page_mut().blocks[i];
+                        block.image = Some(image);
+                        if let Some(layout) = block.image_layout.as_mut() {
+                            layout.crop = None;
+                        }
+                        s.save(cx);
+                    } else {
+                        s.toasts.post("Could not read this image");
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn picture_action(
         &mut self,
         key: BlockId,
@@ -520,7 +580,7 @@ impl Nori {
                     .workspace
                     .notion
                     .get(&self.id())
-                    .and_then(|link| link.image_url(key))
+                    .and_then(|link| link.block_url(key))
                     .unwrap_or_else(|| key.link());
                 crate::clipboard::write(cx, ClipboardItem::new_string(link));
                 self.toasts.post("Link copied");
@@ -535,6 +595,9 @@ impl Nori {
                     self.toasts.post("Could not read image");
                 }
             },
+            "Replace" if !self.workspace.notion.contains_key(&self.id()) => {
+                self.replace_picture(key, w, cx);
+            }
             "Show in folder" => cx.reveal_path(&path),
             "Download" => {
                 let picker = cx.prompt_for_new_path(
@@ -625,7 +688,7 @@ impl Nori {
                         "Block actions",
                     ]);
                     if !self.workspace.notion.contains_key(&self.id()) {
-                        options.extend(["Duplicate", "Delete"]);
+                        options.extend(["Replace", "Duplicate", "Delete"]);
                     }
                 }
                 let mut height = 8.;

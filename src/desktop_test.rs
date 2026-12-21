@@ -629,6 +629,64 @@ async fn exercise(cx: &mut AsyncApp, window: WindowHandle<Nori>, tests: Sections
             .await;
         let bounds = window.update(cx, |s, _, _| s.pictures.frame.get().unwrap())?;
         let mid = bounds.center();
+        let sample = |w: &mut gpui::Window| -> Result<[u8; 4]> {
+            let frame = w.render_to_image()?;
+            let scale = w.scale_factor();
+            Ok(frame
+                .get_pixel(
+                    (f32::from(bounds.right() - px(55.)) * scale).round() as u32,
+                    (f32::from(bounds.top() + px(65.)) * scale).round() as u32,
+                )
+                .0)
+        };
+        let before = window.update(cx, |_, w, _| sample(w))??;
+        let grip = point(bounds.left() - px(27.), bounds.top() + px(8.));
+        pointer(cx, window, grip, grip).await?;
+        window.update(cx, |s, _, cx| -> Result<()> {
+            ensure!(
+                s.popup == Some(crate::Popup::Block(1)),
+                "Image grip did not open"
+            );
+            let actions = s.block_options(1, cx);
+            ensure!(
+                actions.contains(&"Copy image")
+                    && actions.contains(&"Caption")
+                    && !actions.contains(&crate::reference::TABLE_COLOR),
+                "Image grip actions: {actions:?}"
+            );
+            Ok(())
+        })??;
+        cx.background_executor()
+            .timer(Duration::from_millis(350))
+            .await;
+        window.update(cx, |_, w, _| -> Result<()> {
+            let after = sample(w)?;
+            w.render_to_image()?.save("target/phoenix-image-grip.png")?;
+            ensure!(
+                after[2] as i16 - after[0] as i16 > before[2] as i16 - before[0] as i16 + 10,
+                "Missing blue tint: {before:?} -> {after:?}"
+            );
+            Ok(())
+        })??;
+        for k in ["a", "l", "i", "g", "n", "enter"] {
+            self::key(cx, window, k).await?;
+        }
+        ensure!(
+            window.update(cx, |s, _, _| s.popup.is_none()
+                && s.pictures.alignment_visible())?,
+            "Image grip search failed to open alignment"
+        );
+        self::key(cx, window, "escape").await?;
+        cx.background_executor()
+            .timer(Duration::from_millis(250))
+            .await;
+        window.update(cx, |_, w, _| -> Result<()> {
+            ensure!(
+                sample(w)? == before,
+                "Image selection stayed after dismissal"
+            );
+            Ok(())
+        })??;
         pointer(cx, window, mid, mid).await?;
         ensure!(
             window.update(cx, |s, _, _| s.pictures.hover == Some(key))?,
@@ -678,6 +736,41 @@ async fn exercise(cx: &mut AsyncApp, window: WindowHandle<Nori>, tests: Sections
             ));
             s.save(cx);
         })?;
+        let motion = window.update(cx, |s, w, cx| -> Result<bool> {
+            let icon = crate::notion::media::sample_icon(&s.file)?;
+            s.page_mut().icon = icon.path;
+            s.activate(w, cx);
+            cx.notify();
+            Ok(!cx.reduce_motion())
+        })??;
+        let mut states = [false; 2];
+        for _ in 0..18 {
+            cx.background_executor()
+                .timer(Duration::from_millis(90))
+                .await;
+            window.update(cx, |s, w, _| -> Result<()> {
+                let point = s.header.icon.bounds().center();
+                let scale = w.scale_factor();
+                let frame = w.render_to_image()?;
+                let pixel = frame
+                    .get_pixel(
+                        (f32::from(point.x) * scale).round() as u32,
+                        (f32::from(point.y) * scale).round() as u32,
+                    )
+                    .0;
+                states[0] |= pixel[0] > 190 && pixel[2] < 40;
+                states[1] |= pixel[2] > 190 && pixel[0] < 40;
+                Ok(())
+            })??;
+            if states == [true, true] {
+                break;
+            }
+        }
+        eprintln!("Page icon frames painted {states:?}, motion enabled {motion}");
+        ensure!(
+            states[0] && states[1] == motion,
+            "Wrong page icon playback {states:?}, motion enabled {motion}"
+        );
         return Ok(());
     }
     if std::env::var("NORI_TEST_SECTION").as_deref() == Ok("showcase") {

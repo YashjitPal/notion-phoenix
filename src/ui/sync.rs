@@ -467,7 +467,7 @@ impl Nori {
     }
     // Serialize account use across imports, edits and comments. Save a rotated
     // token pair before starting the actual work, even when that work fails.
-    fn with_notion<T: Send + 'static>(
+    pub(super) fn with_notion<T: Send + 'static>(
         &mut self,
         w: &mut Window,
         cx: &mut Context<Self>,
