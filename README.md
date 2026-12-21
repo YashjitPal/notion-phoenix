@@ -24,6 +24,8 @@ Open a cached page on a train, keep writing through a dead zone, then let Phoeni
 
 ## First minute
 
+![The Links page in Phoenix with a cover, a quote and three columns of illustrated bookmarks](assets/links-cards.png)
+
 | Try this | How |
 | --- | --- |
 | Start a page | Press **Ctrl+N**, give it a title and press Enter. |
@@ -84,6 +86,16 @@ The internal directory name stays `Nori` so existing workspaces still open.
 - **Linux** · `$XDG_DATA_HOME/Nori/workspace.json`, defaulting to `~/.local/share/Nori/workspace.json`
 
 Back up the whole Nori folder, including the workspace index, subfolders and images. Page content and the adjacent SQLite cache are readable on disk. Keep backups private. Credentials use the operating system credential store. Disconnecting keeps downloaded pages.
+
+## Memory use with two tabs open
+
+We switched between **Links** and **Phoenix flight log** in both apps on Windows 11. Across [24 one-second samples](assets/two-tabs.csv), the median reading in Task Manager’s Memory column was **827.8 MB for Notion** and **84.0 MB for Phoenix**.
+
+[![Notion and Phoenix with two tabs each, with Windows Task Manager below the two windows](assets/two-tabs.webp)](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Two-Tabs-Sync-24s.mp4)
+
+**[Watch the comparison · 24s, 1080p ↗](https://github.com/YashjitPal/notion-phoenix/releases/download/v0.1.7/Phoenix-Two-Tabs-Sync-24s.mp4)**
+
+These figures come from one navigation run. Both apps were already open, Notion had been running longer, and Phoenix had paused sync on Links over a local image edit. The middle of the clip shows the [earlier sync demo](#how-the-demo-was-recorded) with shorter waits. The memory readings cover the original navigation run only.
 
 ## Build from source
 
