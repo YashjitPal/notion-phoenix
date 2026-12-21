@@ -6,6 +6,7 @@ mkdir -p "$app/assets" dist
 install -m 755 target/release/nori "$app/notion-phoenix"
 cp README.md GUIDE.md SYNC.md LICENSE LICENSE-* NOTICE-* "$app/"
 cp assets/tour.webp assets/sync-demo.webp assets/{editor,phoenix,showcase,sync}.png "$app/assets/"
+cp assets/{phoenix-96.png,links-cards.png,two-tabs.webp,two-tabs.csv} "$app/assets/"
 ldd "$app/notion-phoenix" | tee "$stage/dependencies"
 if grep -q 'not found' "$stage/dependencies"; then exit 1; fi
 tar -C "$stage" -czf dist/Notion-Phoenix-Linux-x64.tar.gz Notion-Phoenix

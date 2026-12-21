@@ -154,6 +154,11 @@ fn canonical(block: &Block) -> Block {
     let mut b = block.clone();
     b.presentation = None;
     b.image_layout = None;
+    // Older builds let the caption's block menu set a color on an image.
+    // Notion accepts rich text colors in captions, but no image block color.
+    if b.image.is_some() {
+        b.color = None;
+    }
     b.set_toggle_open(true);
     if b.color.is_some_and(|c| c.tint().is_none()) {
         b.color = None;
@@ -182,6 +187,7 @@ fn canonical(block: &Block) -> Block {
 fn retain_local(block: &mut Block, prior: &Block) {
     if block.image.is_some() && prior.image.is_some() {
         block.image_layout = prior.image_layout;
+        block.color = prior.color;
     }
     if let (
         Some(Presentation::Card {

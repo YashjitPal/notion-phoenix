@@ -382,6 +382,9 @@ fn paste_image_upload_roundtrip() -> Result<()> {
     layout.crop = Some([0., 0., 0.6, 0.75]);
     layout.width = Some(144.);
     layout.align = Some(crate::workspace::Alignment::Right);
+    // A legacy image color alone must neither upload nor pause the page.
+    let legacy_color = crate::block::Color::named("Brown text").unwrap();
+    ws.pages[i].blocks[1].color = Some(legacy_color);
     assert!(!ws.notion[&i].dirty(&ws.pages[i]));
     let sent = tree.calls.len();
     tree.run(&mut ws, Mode::Auto)?;
@@ -390,6 +393,7 @@ fn paste_image_upload_roundtrip() -> Result<()> {
     tree.run(&mut ws, Mode::Auto)?;
     assert_eq!(tree.calls.len(), sent + 1);
     assert_eq!(ws.pages[i].blocks[1].text, "Edited caption");
+    assert_eq!(ws.pages[i].blocks[1].color, Some(legacy_color));
     let layout = ws.pages[i].blocks[1].image_layout.unwrap();
     assert_eq!(layout.width, Some(144.));
     assert!(layout.align == Some(crate::workspace::Alignment::Right));

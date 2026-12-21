@@ -12,18 +12,18 @@ use std::{
 pub(super) const HIGHLIGHTS: [(&str, &str, &str); 3] = [
     (
         "sec-sort",
-        "Fresh pages on open",
-        "Check Notion when you return",
+        "Lighter tabs",
+        "Older tabs reopen from local storage",
     ),
     (
         "panel",
-        "Search from the tray",
-        "Find pages with the window closed",
+        "Animated page icons",
+        "Imported GIF icons now play",
     ),
     (
         "page-export",
-        "Image controls",
-        "Hover to crop, resize or add a caption",
+        "Image sync",
+        "Old image colors no longer pause sync",
     ),
 ];
 const REPO: &str = "YashjitPal/notion-phoenix";

@@ -14,6 +14,7 @@ plutil -insert CFBundleExecutable -string "Notion Phoenix" "$plist"
 icons=$(mktemp -d)/Phoenix.iconset
 mkdir -p "$icons" "$app/Contents/Resources/assets"
 cp assets/tour.webp assets/sync-demo.webp assets/{editor,sync,showcase,phoenix}.png "$app/Contents/Resources/assets/"
+cp assets/{phoenix-96.png,links-cards.png,two-tabs.webp,two-tabs.csv} "$app/Contents/Resources/assets/"
 for n in 16 32 128 256 512; do
     sips -z "$n" "$n" assets/phoenix.png --out "$icons/icon_${n}x${n}.png"
     sips -z "$((2*n))" "$((2*n))" assets/phoenix.png --out "$icons/icon_${n}x${n}@2x.png"
